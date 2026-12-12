@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="dark light" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'" />
+  <meta name="referrer" content="no-referrer" />
+  <title>Wring — one view of every wearable</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23111'/%3E%3Cpath d='M7 10l4 13 5-9 5 9 4-13' fill='none' stroke='%23efefef' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
+  <meta name="theme-color" content="#0b0b0c" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Wring" />
+  <link rel="stylesheet" href="css/app.css" />
+</head>
+<body>
+  <a class="skip" href="#view">Skip to content</a>
+  <div class="app">
+    <aside class="sidebar">
+      <a class="brand" href="#overview" aria-label="Wring home">
+        <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><path d="M7 10l4 13 5-9 5 9 4-13" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span>Wring</span>
+      </a>
+      <nav class="nav" aria-label="Sections">
+        <a href="#overview" data-view="overview"><span class="ni" aria-hidden="true">◎</span>Overview</a>
+        <a href="#charge" data-view="charge"><span class="ni" aria-hidden="true">ϟ</span>Charge</a>
+        <a href="#compare" data-view="compare"><span class="ni" aria-hidden="true">⇄</span>Compare</a>
+        <a href="#devices" data-view="devices"><span class="ni" aria-hidden="true">⌚</span>Devices</a>
+        <a href="#live" data-view="live"><span class="ni" aria-hidden="true">♥</span>Live pairing</a>
+        <a href="#sources" data-view="sources"><span class="ni" aria-hidden="true">⟳</span>Sources &amp; sync</a>
+        <a href="#formula" data-view="formula"><span class="ni" aria-hidden="true">ƒ</span>Formula</a>
+        <a href="#about" data-view="about"><span class="ni" aria-hidden="true">i</span>About</a>
+      </nav>
+      <div class="sidebar-foot">
+        <div id="source-dots" class="source-dots"></div>
+        <p class="fine">General wellness only, not a medical device. Data stays in this browser. <a href="#about">About</a></p>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div>
+          <h1 id="view-title">Overview</h1>
+          <p id="view-sub" class="sub"></p>
+        </div>
+        <div class="topbar-actions">
+          <span id="demo-badge" class="badge badge-demo" hidden title="You are looking at simulated data">Demo data</span>
+          <div class="seg" role="group" aria-label="Range" id="range-seg">
+            <button data-range="7">7D</button><button data-range="30">30D</button><button data-range="90">90D</button>
+          </div>
+          <button class="icon-btn" id="theme-btn" aria-label="Switch between light and dark theme">☀</button>
+        </div>
+      </header>
+      <div id="focus-bar" class="focus-bar" hidden></div>
+      <div id="view" class="view" tabindex="-1" aria-live="polite"></div>
+    </main>
+  </div>
+  <div id="toast" class="toast" role="status" hidden></div>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
