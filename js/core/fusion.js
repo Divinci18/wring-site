@@ -1,6 +1,7 @@
 // Cross-device fusion: builds a consensus value per metric per day, and grades
-// how well the devices agree (congruent / minor / discrepant), naming the source
-// that is out of line whenever it can be identified.
+// how well the devices agree (congruent / minor / discrepant) by the typical gap
+// between two devices, naming the source that is out of line whenever it can be
+// identified.
 //
 // Two kinds of disagreement are kept apart:
 //   • a steady OFFSET (e.g. Oura's "resting HR" is the night's lowest HR, so it is
@@ -18,12 +19,44 @@ export const STATUS = { CONGRUENT: 'congruent', MINOR: 'minor', DISCREPANT: 'dis
 
 const MIN_CAL_DAYS = 7;
 
+// The day's "spread" is the TYPICAL gap between two devices: the median of all
+// pairwise differences. With two devices that is simply their difference. Unlike
+// the highest-minus-lowest range, it doesn't grow just because more devices take
+// part (review 2026-12-09: with 8 equally good devices the range-based grade fell
+// to 29% agreement against 92% for 2). A single device that is far off is still
+// caught, as the outlier, below.
+export function typicalGap(vals) {
+  const gaps = [];
+  for (let i = 0; i < vals.length; i++) for (let j = i + 1; j < vals.length; j++) gaps.push(Math.abs(vals[i] - vals[j]));
+  return gaps.length ? median(gaps) : 0;
+}
+
 function grade(metric, vals) {
   const med = median(vals);
   const tol = tolerance(metric, med);
-  const spread = Math.max(...vals) - Math.min(...vals);
+  const spread = typicalGap(vals);
+  const range = Math.max(...vals) - Math.min(...vals);
   const status = spread > 2 * tol ? STATUS.DISCREPANT : spread > tol ? STATUS.MINOR : STATUS.CONGRUENT;
-  return { med, tol, spread, status };
+  return { med, tol, spread, range, status };
+}
+
+// The odd one out, on calibrated values. Three devices: the farthest one is out
+// when it's beyond tolerance and the other two agree. Four or more: the farthest
+// one is out when it's more than 1.5× tolerance from the others' median and at
+// least three quarters of the others sit within tolerance of that median.
+export function findOutlier(cal, tol) {
+  const ids = Object.keys(cal);
+  if (ids.length < 3) return null;
+  const med = median(Object.values(cal));
+  const [far] = ids.map((s) => [s, Math.abs(cal[s] - med)]).sort((a, b) => b[1] - a[1])[0];
+  const rest = ids.filter((s) => s !== far).map((s) => cal[s]);
+  if (ids.length === 3) {
+    const restSpread = Math.max(...rest) - Math.min(...rest);
+    return Math.abs(cal[far] - med) > tol && restSpread <= tol ? far : null;
+  }
+  const restMed = median(rest);
+  const close = rest.filter((v) => Math.abs(v - restMed) <= tol).length;
+  return Math.abs(cal[far] - restMed) > 1.5 * tol && close >= Math.ceil(0.75 * rest.length) ? far : null;
 }
 
 /**
@@ -43,27 +76,19 @@ export function fuseValues(metric, values, reliability = DEFAULT_RELIABILITY, ca
 
   const raw = grade(metric, entries.map((e) => e[1]));
   const c = grade(metric, Object.values(cal));
-  let outlier = null;
-  let used = entries.map((e) => e[0]);
-
-  if (entries.length >= 3) {
-    const devs = used.map((s) => [s, Math.abs(cal[s] - c.med)]).sort((a, b) => b[1] - a[1]);
-    const [far, farDev] = devs[0];
-    const rest = used.filter((s) => s !== far).map((s) => cal[s]);
-    const restSpread = Math.max(...rest) - Math.min(...rest);
-    if (farDev > c.tol && restSpread <= c.tol) {
-      outlier = far;
-      used = used.filter((s) => s !== far);
-    }
-  }
+  const outlier = findOutlier(cal, c.tol);
+  const used = entries.map((e) => e[0]).filter((s) => s !== outlier);
 
   const value = weightedMean(used.map((s) => cal[s]), used.map(w));
-  return { value, sources: Object.fromEntries(entries), calibrated: cal, used, status: raw.status, calStatus: c.status, spread: raw.spread, calSpread: c.spread, tol: raw.tol, outlier };
+  return { value, sources: Object.fromEntries(entries), calibrated: cal, used, status: raw.status, calStatus: c.status, spread: raw.spread, calSpread: c.spread, range: raw.range, tol: raw.tol, outlier };
 }
 
 // Per-metric calibration of every device onto the most-trusted device's scale.
 // 'offset' metrics subtract the median difference; 'scale' metrics (steps,
-// calories) divide by the median ratio. Needs ≥7 shared days, else no change.
+// calories, HRV) divide by the median ratio. HRV is a ratio because devices
+// measure it differently (SDNN through Apple Health vs RMSSD from Oura, WHOOP
+// and Garmin), and those differ by a factor rather than a fixed number of ms.
+// Needs ≥7 shared days, else no change.
 export function calibrationFor(datasets, metric, reliability = DEFAULT_RELIABILITY) {
   const srcs = Object.keys(datasets).filter((s) => datasets[s]);
   const counts = Object.fromEntries(srcs.map((s) => [s, Object.values(datasets[s].days).filter((d) => isNum(d[metric])).length]));

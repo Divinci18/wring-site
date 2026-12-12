@@ -40,7 +40,10 @@ const SLEEP_STAGE = {
 };
 
 const ENT = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
-const unescape = (s) => s.replace(/&(#x?[0-9a-f]+|\w+);/gi, (m, e) => (e[0] === '#' ? String.fromCodePoint(e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : Number(e.slice(1))) : ENT[e] ?? m));
+// A character code outside Unicode (e.g. &#x110000;) becomes U+FFFD instead of
+// stopping the whole import.
+const fromCode = (n) => (Number.isInteger(n) && n >= 0 && n <= 0x10ffff ? String.fromCodePoint(n) : '\ufffd');
+const unescape = (s) => s.replace(/&(#x?[0-9a-f]+|\w+);/gi, (m, e) => (e[0] === '#' ? fromCode(e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : Number(e.slice(1))) : ENT[e] ?? m));
 
 // "2026-11-30 23:10:00 +0200" → wall-clock minutes (as if UTC), the local date
 // and hour as recorded, and a real instant.
@@ -173,7 +176,7 @@ export async function parseAppleHealthFile(file, { onProgress } = {}) {
 // Which Wring device an Apple Health source probably is.
 export function suggestSource(src) {
   const d = parseDevice(src.device);
-  const text = `${src.name} ${d.name ?? ''} ${d.manufacturer ?? ''} ${d.model ?? ''}`.toLowerCase();
+  const text = `${src.name} ${src.pkg ?? ''} ${d.name ?? ''} ${d.manufacturer ?? ''} ${d.model ?? ''}`.toLowerCase();
   if (/oura/.test(text)) return 'oura';
   if (/garmin|instinct|^connect\b/.test(text)) return 'garmin';
   if (/zepp|amazfit|huami|mi fit/.test(text)) return 'zepp';
@@ -181,6 +184,7 @@ export function suggestSource(src) {
   if (/whoop/.test(text)) return 'whoop';
   if (/fitbit/.test(text)) return 'fitbit';
   if (/huawei|honor/.test(text)) return 'huawei';
+  if (src.via) return null; // Health Connect: no Apple Watch on Android
   // the watch's own records: device name "Apple Watch", model "Watch", hardware "Watch6,2"
   if (/apple watch/.test(text) || /^watch/i.test(d.model ?? '')) return 'applewatch';
   return null;
@@ -208,9 +212,31 @@ function unionMinutes(list) {
   return total;
 }
 
-function sleepByNight(segments) {
+// Sleep periods: segments less than an hour apart belong together.
+function periods(segs) {
+  const out = [];
+  for (const seg of [...segs].sort((a, b) => a[0] - b[0])) {
+    const cur = out.at(-1);
+    if (cur && seg[0] <= cur.end + 60) { cur.segs.push(seg); cur.end = Math.max(cur.end, seg[1]); } else out.push({ start: seg[0], end: seg[1], segs: [seg] });
+  }
+  return out;
+}
+const ASLEEP = new Set(['deep', 'rem', 'core', 'asleep']);
+const asleepMin = (p) => unionMinutes(p.segs.filter((x) => ASLEEP.has(x[2])));
+
+// Each night (18:00 to 18:00) keeps its night-time sleep periods (midpoint
+// between 20:00 and 11:00) and leaves daytime naps out. If a night has no
+// night-time period (e.g. after a night shift), its longest period counts.
+export function sleepByNight(segments) {
+  const byNight = {};
+  for (const p of periods(segments)) (byNight[nightOf((p.start + p.end) / 2)] ??= []).push(p);
   const nights = {};
-  for (const seg of segments) (nights[nightOf((seg[0] + seg[1]) / 2)] ??= []).push(seg);
+  for (const [night, ps] of Object.entries(byNight)) {
+    const hour = (p) => (((p.start + p.end) / 2) % 1440) / 60;
+    let keep = ps.filter((p) => hour(p) >= 20 || hour(p) < 11);
+    if (!keep.length) keep = [ps.reduce((a, b) => (asleepMin(b) > asleepMin(a) ? b : a))];
+    nights[night] = keep.flatMap((p) => p.segs);
+  }
   const out = {};
   for (const [night, segs] of Object.entries(nights)) {
     const of = (...stages) => segs.filter((x) => stages.includes(x[2]));
@@ -240,7 +266,7 @@ export function buildDatasets(parsed, mapping, { includeHrv = true } = {}) {
   for (const src of parsed.sources) {
     const target = mapping[src.name];
     if (!target) continue;
-    const ds = (out[target] ??= emptyDataset(target));
+    const ds = (out[target] ??= { ...emptyDataset(target), route: 'apple-health' });
     const day = (d) => (ds.days[d] ??= {});
     for (const [d, row] of Object.entries(src.sums)) {
       if (isNum(row.steps) && row.steps > 0) day(d).steps = Math.round(row.steps);
@@ -256,7 +282,8 @@ export function buildDatasets(parsed, mapping, { includeHrv = true } = {}) {
         if (m === 'resp' && (v < 4 || v > 40)) continue;
         if (m === 'rhr' && (v < 25 || v > 130)) continue;
         if (m === 'hrv' && (v < 3 || v > 300)) continue;
-        day(d)[m] = m === 'rhr' || m === 'hrv' ? Math.round(v) : round1(v);
+        if (m === 'temp_dev' && (v < -5 || v > 5)) continue;
+        day(d)[m] = m === 'rhr' || m === 'hrv' ? Math.round(v) : m === 'temp_dev' ? Math.round(v * 100) / 100 : round1(v);
       }
     }
     for (const [d, row] of Object.entries(sleepByNight(src.sleep))) Object.assign(day(d), row);
@@ -271,7 +298,7 @@ export function buildDatasets(parsed, mapping, { includeHrv = true } = {}) {
       firmware: notApple && dev.software ? dev.software : ds.device.firmware ?? null,
       lastSync: src.lastWritten && (!ds.device.lastSync || src.lastWritten > ds.device.lastSync) ? src.lastWritten : ds.device.lastSync,
       fetchedAt: parsed.exportDate ?? new Date().toISOString(),
-      extra: { via: 'Apple Health', app: src.name, ...(includeHrv && src.metrics.hrv ? { hrvMethod: 'SDNN (Apple Health)' } : {}) },
+      extra: { via: parsed.via ?? 'Apple Health', app: src.name, ...(includeHrv && src.metrics.hrv ? { hrvMethod: parsed.hrvMethod === 'RMSSD' ? 'RMSSD (Health Connect)' : 'SDNN (Apple Health)' } : {}) },
     };
   }
   return Object.fromEntries(Object.entries(out).map(([k, ds]) => [k, sanitizeDataset(ds)]));

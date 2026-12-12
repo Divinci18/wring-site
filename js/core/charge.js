@@ -1,4 +1,4 @@
-// Wring Charge — a transparent 0–100 readiness score built from all three devices.
+// Wring Charge — a transparent 0–100 readiness score built from all your devices.
 //
 // Charge = Σ wᵢ · componentᵢ / Σ wᵢ   (over the components that have data)
 //
@@ -20,13 +20,14 @@ import { addDays, clamp, isNum, mean, sd } from './util.js';
 export const DEFAULT_WEIGHTS = { hrv: 0.28, rhr: 0.17, sleep: 0.27, load: 0.1, stress: 0.1, signals: 0.08 };
 export const DEFAULT_SETTINGS = { weights: DEFAULT_WEIGHTS, sleepNeed: 480, baselineDays: 28 };
 
+// lags: which days each component reads, in days before the date (0 = that day).
 export const COMPONENTS = {
-  hrv: { label: 'HRV', metrics: ['hrv'] },
-  rhr: { label: 'Resting HR', metrics: ['rhr'] },
-  sleep: { label: 'Sleep', metrics: ['sleep_total', 'sleep_deep', 'sleep_rem', 'sleep_eff'] },
-  load: { label: 'Training load', metrics: ['active_kcal'] },
-  stress: { label: 'Stress', metrics: ['stress'] },
-  signals: { label: 'Body signals', metrics: ['temp_dev', 'resp'] },
+  hrv: { label: 'HRV', metrics: ['hrv'], lags: [0] },
+  rhr: { label: 'Resting HR', metrics: ['rhr'], lags: [0] },
+  sleep: { label: 'Sleep', metrics: ['sleep_total', 'sleep_deep', 'sleep_rem', 'sleep_eff'], lags: [0] },
+  load: { label: 'Training load', metrics: ['active_kcal'], lags: [1, 2, 3, 4, 5, 6, 7] },
+  stress: { label: 'Stress', metrics: ['stress'], lags: [1] },
+  signals: { label: 'Body signals', metrics: ['temp_dev', 'resp'], lags: [0] },
 };
 
 export function chargeBand(score) {
@@ -163,18 +164,19 @@ export function computeCharge(ctx, date, settings = DEFAULT_SETTINGS) {
   }
 
   const fusedComps = components(accessor(ctx, 'fused'), date, settings);
-  const day = ctx.consensus.days[date] || {};
   const agreements = [];
   for (const [id, c] of Object.entries(fusedComps)) {
     c.weight = weights[id] ?? 0;
     c.bySource = Object.fromEntries(Object.entries(bySource).filter(([, b]) => b.components[id]).map(([s, b]) => [s, b.components[id].score]));
     c.inputs = {};
+    // Agreement and inputs come from the days the component actually read:
+    // yesterday for stress, the previous week for training load.
     for (const m of COMPONENTS[id].metrics) {
-      const f = day[m] ?? ctx.consensus.days[addDays(date, -1)]?.[m];
-      if (f) {
-        c.inputs[m] = { used: f.used, status: f.status, outlier: f.outlier };
-        agreements.push(AGREE[f.calStatus ?? f.status] ?? 0.7);
-      }
+      const fs = COMPONENTS[id].lags.map((lag) => ctx.consensus.days[addDays(date, -lag)]?.[m]).filter(Boolean);
+      if (!fs.length) continue;
+      const f = fs[0];
+      c.inputs[m] = { used: [...new Set(fs.flatMap((x) => x.used))], status: f.status, outlier: f.outlier, days: fs.length };
+      agreements.push(mean(fs.map((x) => AGREE[x.calStatus ?? x.status] ?? 0.7)));
     }
   }
   const fused = score(fusedComps, weights);

@@ -19,7 +19,7 @@
 <body>
   <a class="skip" href="#view">Skip to content</a>
   <div class="app">
-    <aside class="sidebar">
+    <aside class="sidebar" id="sidebar">
       <a class="brand" href="#overview" aria-label="Wring home">
         <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><path d="M7 10l4 13 5-9 5 9 4-13" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
         <span>Wring</span>
@@ -27,13 +27,14 @@
       <nav class="nav" aria-label="Sections">
         <a href="#overview" data-view="overview"><span class="ni" aria-hidden="true">◎</span>Overview</a>
         <a href="#charge" data-view="charge"><span class="ni" aria-hidden="true">ϟ</span>Charge</a>
-        <a href="#compare" data-view="compare"><span class="ni" aria-hidden="true">⇄</span>Compare</a>
+        <a href="#compare" data-view="compare" data-tech><span class="ni" aria-hidden="true">⇄</span>Compare</a>
         <a href="#devices" data-view="devices"><span class="ni" aria-hidden="true">⌚</span>Devices</a>
-        <a href="#live" data-view="live"><span class="ni" aria-hidden="true">♥</span>Live pairing</a>
+        <a href="#live" data-view="live" data-tech><span class="ni" aria-hidden="true">♥</span>Live pairing</a>
         <a href="#sources" data-view="sources"><span class="ni" aria-hidden="true">⟳</span>Sources &amp; sync</a>
-        <a href="#formula" data-view="formula"><span class="ni" aria-hidden="true">ƒ</span>Formula</a>
+        <a href="#formula" data-view="formula" data-tech><span class="ni" aria-hidden="true">ƒ</span>Formula</a>
         <a href="#about" data-view="about"><span class="ni" aria-hidden="true">i</span>About</a>
       </nav>
+      <label class="tech-switch" for="tech-toggle"><input type="checkbox" role="switch" id="tech-toggle" checked /> <span>Technical details<span class="fine">Device agreement, probation, formulas and sensor checks</span></span></label>
       <div class="sidebar-foot">
         <div id="source-dots" class="source-dots"></div>
         <p class="fine">General wellness only, not a medical device. Data stays in this browser. <a href="#about">About</a></p>
@@ -42,12 +43,21 @@
 
     <main class="main">
       <header class="topbar">
-        <div>
+        <div class="title-wrap">
+          <button class="icon-btn menu-btn" id="menu-btn" aria-controls="sidebar" aria-expanded="false" aria-label="Open menu">☰</button>
+          <div>
           <h1 id="view-title">Overview</h1>
           <p id="view-sub" class="sub"></p>
+          </div>
         </div>
         <div class="topbar-actions">
-          <span id="demo-badge" class="badge badge-demo" hidden title="You are looking at simulated data">Demo data</span>
+          <div class="day-nav" id="day-nav" hidden>
+            <button class="icon-btn" id="day-prev" aria-label="Previous day">‹</button>
+            <button class="btn day-btn" id="day-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="cal-pop"><span aria-hidden="true">▦</span> <span id="day-label"></span></button>
+            <button class="icon-btn" id="day-next" aria-label="Next day">›</button>
+            <div id="cal-pop" class="cal-pop" role="dialog" aria-label="Choose a day" hidden></div>
+          </div>
+          <button id="demo-toggle" class="badge demo-toggle" role="switch" aria-checked="false" title="Show simulated demo data instead of your own"><span class="knob" aria-hidden="true"></span>Demo data</button>
           <div class="seg" role="group" aria-label="Range" id="range-seg">
             <button data-range="7">7D</button><button data-range="30">30D</button><button data-range="90">90D</button>
           </div>
@@ -58,6 +68,7 @@
       <div id="view" class="view" tabindex="-1" aria-live="polite"></div>
     </main>
   </div>
+  <div id="scrim" class="scrim" hidden></div>
   <div id="toast" class="toast" role="status" hidden></div>
   <script type="module" src="js/main.js"></script>
 </body>

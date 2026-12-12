@@ -19,7 +19,7 @@
 // new data never rewrites the adjusted history.
 //
 // "Flagged" (on calibrated values, so steady offsets never count):
-//   • 3+ devices: the device is the odd one out (the other two agree);
+//   • 3+ devices: the device is the odd one out (see fusion.findOutlier);
 //   • 2 devices:  the pair disagrees by more than 2× tolerance AND one device
 //                 broke from its own recent level (7-day median) by more than
 //                 tolerance and by at least twice as much as the other. If that

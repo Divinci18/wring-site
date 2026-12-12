@@ -41,12 +41,13 @@ export function importWringJSON(text) {
   const ds = JSON.parse(text);
   const errors = validateDataset(ds);
   if (errors.length) throw new Error(errors.join('; '));
-  return sanitizeDataset(ds);
+  // a Wring export keeps its per-day routes; anything else counts as a file import
+  return sanitizeDataset(ds.routes || ds.route ? ds : { ...ds, route: 'file' });
 }
 
 export function importWideCSV(text, source) {
   const rows = parseCSV(text);
-  const ds = emptyDataset(source);
+  const ds = { ...emptyDataset(source), route: 'file' };
   let n = 0;
   for (const r of rows) {
     const d = dateKey(r.date ?? r.Date ?? r.day);
@@ -75,7 +76,7 @@ export function detectZeppKind(rows) {
 
 export function importZeppFiles(files) {
   // files: [{ name, text }]
-  const ds = emptyDataset('zepp');
+  const ds = { ...emptyDataset('zepp'), route: 'file' };
   const report = [];
   for (const f of files) {
     const rows = parseCSV(f.text);

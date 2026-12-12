@@ -29,7 +29,7 @@ export async function syncOura({ token, days = 90 } = {}) {
   const end = addDays(todayKey(), 1); // Oura end_date is exclusive for some collections
   const start = addDays(todayKey(), -days);
   const range = { start_date: start, end_date: end };
-  const ds = emptyDataset('oura');
+  const ds = { ...emptyDataset('oura'), route: 'oura-api' };
 
   const [sleep, readiness, activity, spo2, rings] = await Promise.all([
     getAll('/v2/usercollection/sleep', range, token),

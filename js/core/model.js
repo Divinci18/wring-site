@@ -18,9 +18,8 @@ export const SOURCES = {
     form: 'Wrist watch',
     icon: '⌚',
     color: 'var(--src-garmin)',
-    defaultPaired: true,
     ble: { how: 'On the Instinct 2: hold MENU → Sensors & Accessories… or open the controls menu → <b>Broadcast Heart Rate</b>. Firmware and battery are read if the watch publishes them.' },
-    routes: 'Garmin Connect bridge (Sources & sync), Apple Health, CSV or Wring JSON.',
+    routes: 'Garmin Connect bridge (Sources & sync), the watch’s own .fit files over USB, Apple Health, Health Connect, CSV or Wring JSON.',
     updateHint: 'Firmware is delivered through Garmin Connect (phone) or Garmin Express (desktop).',
     updateUrl: 'https://support.garmin.com/',
     sensors: [
@@ -39,9 +38,8 @@ export const SOURCES = {
     form: 'Wrist band',
     icon: '▭',
     color: 'var(--src-zepp)',
-    defaultPaired: true,
     ble: { how: 'In the Zepp app: Profile → your band → <b>Heart rate sharing</b> (called “Discoverable/HR broadcast” on some models), then pair here.' },
-    routes: 'Zepp data export (CSV), Apple Health, or Wring JSON.',
+    routes: 'Zepp data export (CSV), Apple Health, Health Connect, or Wring JSON.',
     updateHint: 'Firmware is delivered through the Zepp app (Profile → device → Check for updates).',
     updateUrl: 'https://www.amazfit.com/',
     sensors: [
@@ -59,10 +57,9 @@ export const SOURCES = {
     form: 'Smart ring',
     icon: '◯',
     color: 'var(--src-oura)',
-    defaultPaired: true,
     ble: null,
     noBle: 'uses an encrypted, proprietary Bluetooth protocol that only the Oura app can talk to. Its data reaches Wring through the Oura cloud API (Sources & sync).',
-    routes: 'Oura cloud API (Sources & sync), Apple Health, CSV or Wring JSON.',
+    routes: 'Oura cloud API (Sources & sync), Apple Health, Health Connect, CSV or Wring JSON.',
     updateHint: 'Firmware updates install automatically through the Oura app while the ring syncs.',
     updateUrl: 'https://support.ouraring.com/',
     sensors: [
@@ -88,7 +85,7 @@ export const SOURCES = {
     updateUrl: 'https://www.ultrahuman.com/',
     ble: null,
     noBle: 'talks only to the Ultrahuman app over Bluetooth and doesn’t broadcast standard heart rate, so it can’t be paired from a browser.',
-    routes: 'Apple Health (the Ultrahuman app writes to it), CSV or Wring JSON.',
+    routes: 'Apple Health or Health Connect (the Ultrahuman app writes to both), CSV or Wring JSON.',
     sensors: [
       { id: 'ppg', label: 'PPG heart rate', metrics: ['rhr'] },
       { id: 'hrv', label: 'Overnight HRV', metrics: ['hrv'], optional: true, note: 'Only present if the Ultrahuman app writes HRV to your source.' },
@@ -109,7 +106,7 @@ export const SOURCES = {
     updateHint: 'Firmware is delivered through the WHOOP app.',
     updateUrl: 'https://support.whoop.com/',
     ble: { how: 'In the WHOOP app: open your device settings and turn on <b>Heart Rate Broadcast</b>, then pair here.' },
-    routes: 'Apple Health (the WHOOP app writes to it), CSV or Wring JSON. WHOOP has an official API (OAuth); a cloud sync can be added like Oura’s.',
+    routes: 'Apple Health or Health Connect (the WHOOP app writes to both; Health Connect keeps HRV), CSV or Wring JSON. WHOOP has an official API (OAuth); a cloud sync can be added like Oura’s.',
     sensors: [
       { id: 'ppg', label: 'PPG heart rate', metrics: ['rhr'] },
       { id: 'hrv', label: 'HRV (during sleep)', metrics: ['hrv'], optional: true },
@@ -130,7 +127,7 @@ export const SOURCES = {
     updateHint: 'Firmware is delivered through the Fitbit / Google Health app.',
     updateUrl: 'https://support.google.com/fitbit/',
     ble: { how: 'On models that support it (e.g. Charge 6), turn on <b>heart rate sharing</b> on the device, then pair here. Other Fitbit models don’t broadcast heart rate.' },
-    routes: 'CSV or Wring JSON (Fitbit doesn’t write to Apple Health; a third-party sync app can). The old Fitbit Web API was switched off in November 2026; its successor is the Google Health API.',
+    routes: 'Health Connect (Android), CSV or Wring JSON (Fitbit doesn’t write to Apple Health; a third-party sync app can). The old Fitbit Web API was switched off in November 2026; its successor is the Google Health API.',
     sensors: [
       { id: 'ppg', label: 'PPG heart rate', metrics: ['rhr'] },
       { id: 'hrv', label: 'Overnight HRV', metrics: ['hrv'], optional: true },
@@ -171,7 +168,7 @@ export const SOURCES = {
     updateHint: 'Firmware is delivered through the Huawei Health app (Devices → your device → Firmware update).',
     updateUrl: 'https://consumer.huawei.com/en/support/',
     ble: { how: 'On the watch, turn on <b>HR data broadcasts</b> (Settings → Workout settings on most models), then pair here.' },
-    routes: 'Apple Health (Huawei Health on iPhone writes to it), CSV or Wring JSON. Huawei has no personal API.',
+    routes: 'Apple Health (Huawei Health on iPhone writes to it), Health Connect through Gadgetbridge or a sync app, CSV or Wring JSON. Huawei has no personal API.',
     sensors: [
       { id: 'ppg', label: 'TruSeen heart rate', metrics: ['rhr'] },
       { id: 'hrv', label: 'HRV', metrics: ['hrv'], optional: true },
@@ -187,13 +184,13 @@ export const SOURCE_IDS = Object.keys(SOURCES);
 
 // ---- device pairing (which devices you own) and inclusion in the metrics ----
 // prefs: settings.devices = { [id]: { paired?: boolean, include?: boolean } }.
-// A device is paired if you paired it, or (until you decide) if it has data or
-// is one of the original devices. An excluded device keeps its data and stays
+// A device is paired if you paired it, or (until you decide) if it has data.
+// Nothing is paired out of the box, so you only see the devices you own. An excluded device keeps its data and stays
 // on the Devices page, but is left out of the consensus, Charge, wellbeing,
 // comparisons, insights and probation.
 export function isPaired(source, prefs = {}, datasets = {}) {
   const p = prefs?.[source]?.paired;
-  return typeof p === 'boolean' ? p : !!datasets?.[source] || !!SOURCES[source]?.defaultPaired;
+  return typeof p === 'boolean' ? p : !!datasets?.[source];
 }
 export function isIncluded(source, prefs = {}) {
   return prefs?.[source]?.include !== false;
@@ -214,11 +211,11 @@ export function focusOn(datasets = {}, focus = null) {
 // range: physiologically plausible values; outside it a sensor is suspect.
 export const METRICS = {
   rhr: { label: 'Resting heart rate', short: 'RHR', unit: 'bpm', dp: 0, tol: { abs: 3 }, range: [30, 110], better: 'lower',
-    method: 'Oura reports the lowest overnight HR; Garmin and Zepp compute a daily resting HR. A small, steady offset is expected.' },
-  hrv: { label: 'Overnight HRV', short: 'HRV', unit: 'ms', dp: 0, tol: { abs: 6, rel: 0.12 }, range: [5, 250], better: 'higher',
-    method: 'Oura and Garmin report overnight RMSSD averaged over different windows; Zepp does not document its HRV method (verify). Compare trends rather than absolute values.' },
+    method: 'Rings (Oura, Ultrahuman) report the lowest overnight HR; wrist devices compute a daily resting HR, and Apple Health uses Apple’s own definition. A small, steady offset is expected.' },
+  hrv: { label: 'Overnight HRV', short: 'HRV', unit: 'ms', dp: 0, tol: { abs: 6, rel: 0.12 }, range: [5, 250], better: 'higher', calib: 'scale',
+    method: 'Oura, WHOOP, Ultrahuman and Garmin report overnight RMSSD over different windows; Apple Health stores SDNN, which reads differently; Zepp does not document its method (verify). Wring calibrates by ratio; compare trends rather than absolute values.' },
   sleep_total: { label: 'Total sleep', short: 'Sleep', unit: 'min', dp: 0, tol: { abs: 25 }, range: [0, 960], better: 'higher',
-    method: 'Wrist devices commonly count quiet wake as sleep, so they tend to read higher than the ring.' },
+    method: 'Wrist devices commonly count quiet wake as sleep, so they tend to read higher than rings and straps.' },
   sleep_deep: { label: 'Deep sleep', short: 'Deep', unit: 'min', dp: 0, tol: { abs: 20 }, range: [0, 300], better: 'higher' },
   sleep_rem: { label: 'REM sleep', short: 'REM', unit: 'min', dp: 0, tol: { abs: 20 }, range: [0, 300], better: 'higher' },
   sleep_eff: { label: 'Sleep efficiency', short: 'Eff.', unit: '%', dp: 0, tol: { abs: 5 }, range: [40, 100], better: 'higher' },
@@ -229,7 +226,7 @@ export const METRICS = {
   resp: { label: 'Respiratory rate', short: 'Resp.', unit: 'br/min', dp: 1, tol: { abs: 1 }, range: [6, 30], better: null },
   temp_dev: { label: 'Skin temp. deviation', short: 'Temp Δ', unit: '°C', dp: 2, tol: { abs: 0.3 }, range: [-3, 3], better: null },
   stress: { label: 'Average stress', short: 'Stress', unit: '/100', dp: 0, tol: { abs: 12 }, range: [0, 100], better: 'lower',
-    method: 'Garmin and Zepp derive stress from daytime HRV on proprietary 0–100 scales.' },
+    method: 'Garmin, Zepp and Huawei derive stress from daytime HRV on their own 0–100 scales, so the numbers aren’t interchangeable.' },
 };
 
 export const METRIC_IDS = Object.keys(METRICS);
@@ -268,11 +265,31 @@ export function emptyDataset(source) {
   };
 }
 
+// Where a day's numbers came from. One device can reach Wring by more than one
+// route (e.g. Oura through Apple Health and through the Oura API), and the routes
+// measure some things differently, so each day remembers its route.
+export const ROUTES = {
+  'apple-health': 'Apple Health',
+  'oura-api': 'Oura API',
+  'garmin-bridge': 'Garmin Connect bridge',
+  file: 'File import',
+  demo: 'Demo data',
+};
+// Metrics whose method differs between routes (Apple Health: SDNN HRV and
+// Apple's own resting-HR definition).
+export const ROUTE_SENSITIVE = ['hrv', 'rhr'];
+
 // Merge an incoming dataset into an existing one (incoming wins per value).
+// incoming.route (one route for the whole import) or incoming.routes (per day)
+// records where each day came from.
 export function mergeDataset(base, incoming) {
   const out = base ? structuredClone(base) : emptyDataset(incoming.source);
   out.device = { ...out.device, ...Object.fromEntries(Object.entries(incoming.device || {}).filter(([, v]) => v != null)) };
-  for (const [k, m] of Object.entries(incoming.days || {})) out.days[k] = { ...(out.days[k] || {}), ...m };
+  for (const [k, m] of Object.entries(incoming.days || {})) {
+    out.days[k] = { ...(out.days[k] || {}), ...m };
+    const r = incoming.routes?.[k] ?? incoming.route;
+    if (r) (out.routes ??= {})[k] = r;
+  }
   for (const [k, m] of Object.entries(incoming.vendor || {})) out.vendor[k] = { ...(out.vendor[k] || {}), ...m };
   return out;
 }
@@ -342,5 +359,29 @@ export function sanitizeDataset(ds) {
     }
     if (Object.keys(row).length) out.vendor[k] = row;
   }
+  if (Object.hasOwn(ROUTES, ds.route)) out.route = ds.route;
+  if (ds.routes && typeof ds.routes === 'object') {
+    for (const [k, r] of Object.entries(ds.routes)) if (out.days[k] && Object.hasOwn(ROUTES, r)) (out.routes ??= {})[k] = r;
+  }
   return out;
+}
+
+// The routes a device's data came from: [{ route, label, days, first, last, metrics }].
+export function routesOf(ds) {
+  const by = {};
+  for (const [k, r] of Object.entries(ds?.routes || {})) {
+    const x = (by[r] ??= { route: r, label: ROUTES[r] ?? r, days: 0, first: k, last: k, metrics: new Set() });
+    x.days++;
+    if (k < x.first) x.first = k;
+    if (k > x.last) x.last = k;
+    for (const m of Object.keys(ds.days[k] || {})) x.metrics.add(m);
+  }
+  return Object.values(by).map((x) => ({ ...x, metrics: [...x.metrics] })).sort((a, b) => a.first.localeCompare(b.first));
+}
+
+// A warning when a device's resting HR or HRV comes from more than one route.
+export function mixedRoutes(ds) {
+  const rs = routesOf(ds).filter((r) => r.route !== 'demo');
+  const metrics = ROUTE_SENSITIVE.filter((m) => rs.filter((r) => r.metrics.includes(m)).length > 1);
+  return metrics.length ? { routes: rs, metrics } : null;
 }

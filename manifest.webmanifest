@@ -1,7 +1,7 @@
 {
   "name": "Wring — one view of every wearable",
   "short_name": "Wring",
-  "description": "Compares your Garmin, Amazfit and Oura data, highlights where they agree, and builds your own Charge score. Data stays on your device.",
+  "description": "Compares data from your wearables (Garmin, Amazfit, Oura, Ultrahuman, WHOOP, Fitbit, Apple Watch, Huawei), highlights where they agree, and builds your own Charge score. Data stays on your device.",
   "id": "./",
   "start_url": "./#overview",
   "scope": "./",
@@ -19,7 +19,7 @@
     "enctype": "multipart/form-data",
     "params": {
       "files": [
-        { "name": "file", "accept": [".zip", "application/zip", "application/x-zip-compressed", ".xml", "text/xml", "application/xml", ".csv", "text/csv", "text/comma-separated-values", ".json", "application/json"] }
+        { "name": "file", "accept": [".zip", "application/zip", "application/x-zip-compressed", ".xml", "text/xml", "application/xml", ".csv", "text/csv", "text/comma-separated-values", ".json", "application/json", ".db", "application/vnd.sqlite3", "application/x-sqlite3", ".fit", "application/vnd.ant.fit"] }
       ]
     }
   }

@@ -52,7 +52,7 @@ export function assessWellbeing(ctx, date, charges, settings = {}) {
     domains.push({ id: 'sleep', label: 'Sleep', score, findings });
   }
 
-  // Cardiovascular — RHR and HRV vs baseline
+  // Heart rate & HRV — RHR and HRV vs baseline
   const r7 = avg(last7, 'rhr'), rB = avg(base28, 'rhr');
   const h7 = avg(last7, 'hrv'), hB = avg(base28, 'hrv');
   if ((isNum(r7) && isNum(rB)) || (isNum(h7) && isNum(hB))) {
@@ -62,7 +62,7 @@ export function assessWellbeing(ctx, date, charges, settings = {}) {
     const findings = [];
     if (isNum(r7) && isNum(rB)) findings.push({ text: `Resting HR ${r7.toFixed(0)} bpm, ${dR >= 0 ? '+' : ''}${dR.toFixed(1)} vs your baseline.`, sources: sourcesUsed(ctx, last7, ['rhr']) });
     if (isNum(h7) && isNum(hB)) findings.push({ text: `HRV ${h7.toFixed(0)} ms, ${dH >= 0 ? '+' : ''}${Math.round(dH * 100)}% vs your baseline.`, sources: sourcesUsed(ctx, last7, ['hrv']) });
-    domains.push({ id: 'cardio', label: 'Cardiovascular', score, findings });
+    domains.push({ id: 'cardio', label: 'Heart rate & HRV', score, findings });
   }
 
   // Activity

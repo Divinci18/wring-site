@@ -36,7 +36,12 @@ export function lineChart(container, opts) {
   const draw = () => {
     const W = Math.max(280, container.clientWidth);
     const H = opts.height ?? 220;
-    const m = { t: 12, r: 16, b: 26, l: 40 };
+    // Name each line at its right-hand end, so colour isn't the only key
+    // (wide charts with two or more lines; the legend stays as well).
+    const named = opts.series.filter((x) => x.label && opts.dates.some((d) => isNum(x.values[d])));
+    const endLabels = opts.endLabels !== false && named.length >= 2 && W >= 520;
+    const labelW = endLabels ? Math.min(132, 26 + 6.6 * Math.max(...named.map((x) => (x.short ?? x.label).length))) : 0;
+    const m = { t: 12, r: 16 + labelW, b: 26, l: 40 };
     const dates = opts.dates;
     const series = [...opts.series.filter((s) => s.muted), ...opts.series.filter((s) => !s.muted)];
     const all = series.flatMap((s) => dates.map((d) => s.values[d]).filter(isNum));
@@ -75,10 +80,30 @@ export function lineChart(container, opts) {
       return `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="${s.width ?? 2}" stroke-linejoin="round" stroke-linecap="round" ${s.dash ? 'stroke-dasharray="5 4"' : ''}/>${dots.join('')}`;
     }).join('');
 
+    // end-of-line labels, nudged apart so they never overlap
+    let ends = '';
+    if (endLabels) {
+      const items = series.map((s) => {
+        const i = dates.map((d) => s.values[d]).findLastIndex(isNum);
+        return i < 0 ? null : { s, x: x(i), y: y(s.values[dates[i]]) };
+      }).filter(Boolean).sort((a, b) => a.y - b.y);
+      for (let k = 1; k < items.length; k++) items[k].y = Math.max(items[k].y, items[k - 1].y + 14);
+      const over = items.length ? items.at(-1).y - (H - m.b) : 0;
+      if (over > 0) items.forEach((it) => (it.y -= over));
+      ends = items.map((it) => {
+        const name = it.s.short ?? it.s.label;
+        const text = name.length > 16 ? name.slice(0, 15) + '…' : name;
+        // a short swatch in the series' colour, then the name in readable ink
+        const x0 = W - m.r + 6;
+        return `<g class="end-label${it.s.muted ? ' muted' : ''}"><line x1="${x0}" x2="${x0 + 12}" y1="${it.y.toFixed(1)}" y2="${it.y.toFixed(1)}" stroke="${it.s.color}" stroke-width="3" stroke-linecap="round"${it.s.dash ? ' stroke-dasharray="3 3"' : ''}/><text x="${x0 + 17}" y="${(it.y + 4).toFixed(1)}">${esc(text)}</text></g>`;
+      }).join('');
+    }
+
     const selIdx = opts.selected ? dates.indexOf(opts.selected) : -1;
     const sel = selIdx >= 0 ? `<line class="selected" x1="${x(selIdx)}" x2="${x(selIdx)}" y1="${m.t}" y2="${H - m.b}"/>` : '';
 
-    container.innerHTML = `<div class="chart-wrap"><svg width="${W}" height="${H}" role="img" aria-label="${esc(opts.label || 'chart')}">${band}${grid}<line class="axis" x1="${m.l}" x2="${W - m.r}" y1="${H - m.b}" y2="${H - m.b}"/>${xl}${sel}${paths}<g class="hover"></g><rect class="hit" x="${m.l}" y="0" width="${W - m.l - m.r}" height="${H}" fill="transparent"/></svg><div class="tooltip" hidden></div></div>`;
+    const kbHelp = `${opts.label || 'Chart'}. Use the left and right arrow keys to read each day${opts.onSelect ? '; Enter selects the day' : ''}.`;
+    container.innerHTML = `<div class="chart-wrap" tabindex="0" aria-label="${esc(kbHelp)}"><span class="sr" aria-live="polite"></span><svg width="${W}" height="${H}" role="img" aria-label="${esc(opts.label || 'chart')}">${band}${grid}<line class="axis" x1="${m.l}" x2="${W - m.r}" y1="${H - m.b}" y2="${H - m.b}"/>${xl}${sel}${paths}${ends}<g class="hover"></g><rect class="hit" x="${m.l}" y="0" width="${W - m.l - m.r}" height="${H}" fill="transparent"/></svg><div class="tooltip" hidden></div></div>`;
 
     const svg = container.querySelector('svg');
     const hover = svg.querySelector('.hover');
@@ -89,8 +114,8 @@ export function lineChart(container, opts) {
       return Math.max(0, Math.min(dates.length - 1, Math.round(((px - m.l) / (W - m.l - m.r)) * (dates.length - 1))));
     };
     const hit = svg.querySelector('.hit');
-    hit.addEventListener('pointermove', (ev) => {
-      const i = idxAt(ev);
+    const live = container.querySelector('[aria-live]');
+    const show = (i, speak = false) => {
       const k = dates[i];
       hover.innerHTML = `<line class="crosshair" x1="${x(i)}" x2="${x(i)}" y1="${m.t}" y2="${H - m.b}"/>` + series.map((s) => (isNum(s.values[k]) ? `<circle cx="${x(i)}" cy="${y(s.values[k])}" r="4.5" fill="${s.color}" stroke="var(--surface)" stroke-width="2"/>` : '')).join('');
       const rows = opts.series.map((s) => `<div class="tt-row${s.muted ? ' muted' : ''}"><i class="swatch" style="--c:${s.color}"></i><span>${esc(s.label)}</span><b>${isNum(s.values[k]) ? fmt(s.values[k], opts.dp ?? 0) + (opts.unit ? ` ${esc(opts.unit)}` : '') : '—'}</b></div>`).join('');
@@ -99,8 +124,26 @@ export function lineChart(container, opts) {
       const left = x(i) + 14 + tip.offsetWidth > W ? x(i) - 14 - tip.offsetWidth : x(i) + 14;
       tip.style.left = `${left}px`;
       tip.style.top = `${m.t}px`;
-    });
+      if (speak) live.textContent = `${longDate(k)}: ` + opts.series.map((s) => `${s.label} ${isNum(s.values[k]) ? fmt(s.values[k], opts.dp ?? 0) + (opts.unit ? ` ${opts.unit}` : '') : 'no data'}`).join(', ');
+    };
+    hit.addEventListener('pointermove', (ev) => show(idxAt(ev)));
     hit.addEventListener('pointerleave', () => { hover.innerHTML = ''; tip.hidden = true; });
+    // Keyboard: arrows move day by day, Home/End jump, Enter selects.
+    const wrap = container.querySelector('.chart-wrap');
+    wrap.addEventListener('keydown', (ev) => {
+      const last = dates.length - 1;
+      let i = container._ki ?? (selIdx >= 0 ? selIdx : last);
+      if (ev.key === 'ArrowLeft') i = Math.max(0, i - 1);
+      else if (ev.key === 'ArrowRight') i = Math.min(last, i + 1);
+      else if (ev.key === 'Home') i = 0;
+      else if (ev.key === 'End') i = last;
+      else if (ev.key === 'Enter' && opts.onSelect) { ev.preventDefault(); opts.onSelect(dates[i]); return; }
+      else return;
+      ev.preventDefault();
+      container._ki = i;
+      show(i, true);
+    });
+    wrap.addEventListener('blur', () => { hover.innerHTML = ''; tip.hidden = true; });
     if (opts.onSelect) {
       hit.style.cursor = 'pointer';
       hit.addEventListener('click', (ev) => opts.onSelect(dates[idxAt(ev)]));
