@@ -1,5 +1,5 @@
 // Charge: the score over time, the selected day's components and the formula.
-import { SOURCES, SOURCE_IDS, METRICS } from '../core/model.js';
+import { SOURCES, SOURCE_IDS, METRICS, sourceName } from '../core/model.js';
 import { COMPONENTS } from '../core/charge.js';
 import { isNum } from '../core/util.js';
 import { dotRow, legend, esc, longDate } from '../ui/charts.js';
@@ -19,7 +19,7 @@ export function viewCharge(root) {
     F
       ? { id: 'fused', label: 'Wring Charge (all devices)', color: MUTED, dash: true, muted: true, values: fusedVals, width: 1.5 }
       : { id: 'fused', label: 'Wring Charge', color: 'var(--src-fused)', values: fusedVals, width: 2.5 },
-    ...SOURCE_IDS.filter((s) => state.datasets[s]).map((s) => seriesFor(s, { id: s, label: `${SOURCES[s].name} only`, color: srcColor(s), width: s === F ? 2.5 : 1.5, values: Object.fromEntries(series.map((c) => [c.date, c.bySource[s]?.score])) })),
+    ...SOURCE_IDS.filter((s) => state.datasets[s]).map((s) => seriesFor(s, { id: s, label: `${sourceName(s)} only`, color: srcColor(s), width: s === F ? 2.5 : 1.5, values: Object.fromEntries(series.map((c) => [c.date, c.bySource[s]?.score])) })),
   ];
   if (F) chartSeries.unshift(chartSeries.splice(chartSeries.findIndex((x) => x.id === F), 1)[0]);
   if (showAdj()) chartSeries.splice(1, 0, { id: 'adj', label: 'Adjusted Charge', color: 'var(--src-fused)', dash: true, width: 2, values: Object.fromEntries(dates.map((d) => [d, adjCharge(d).score])) });
@@ -39,9 +39,9 @@ export function viewCharge(root) {
       ${Object.keys(COMPONENTS).map((id) => {
         const comp = sel.components[id];
         if (!comp) return `<div class="comp"><span>${COMPONENTS[id].label}</span><span class="muted fine">no data</span><span></span></div>`;
-        const dots = Object.entries(fusedSel.components[id]?.bySource || comp.bySource || {}).map(([s, v]) => ({ value: v, color: dimmed(s) ? MUTED : srcColor(s), label: SOURCES[s].name }));
+        const dots = Object.entries(fusedSel.components[id]?.bySource || comp.bySource || {}).map(([s, v]) => ({ value: v, color: dimmed(s) ? MUTED : srcColor(s), label: sourceName(s) }));
         const when = { stress: ' (yesterday)', load: ' (last 7 days)' }[id] ?? '';
-        const inputs = Object.entries(comp.inputs || {}).map(([m, inp]) => `<span>${esc(METRICS[m].short)}${when}: ${srcChips(inp.used)}${inp.outlier ? ` ${chip('discrepant', `${SOURCES[inp.outlier].name} excluded`)}` : ''}</span>`).join('');
+        const inputs = Object.entries(comp.inputs || {}).map(([m, inp]) => `<span>${esc(METRICS[m].short)}${when}: ${srcChips(inp.used)}${inp.outlier ? ` ${chip('discrepant', `${sourceName(inp.outlier)} excluded`)}` : ''}</span>`).join('');
         return `<div class="comp"><span>${COMPONENTS[id].label} <span class="fine">×${(w[id] ?? 0).toFixed(2)}</span></span>${dotRow(comp.score, dots)}<b class="num r">${Math.round(comp.score)}</b><div class="detail"><span>${esc(comp.detail || '')}</span>${inputs}</div></div>`;
       }).join('')}
       <p class="fine">Confidence ${Math.round(sel.confidence * 100)}% = data coverage ${Math.round(sel.coverage * 100)}% × device agreement after calibration.</p>
@@ -63,7 +63,7 @@ Signals  ${w.signals.toFixed(2)}  100 − temp & respiration deviation penalties
         const b = fusedSel.bySource[s];
         const v = state.datasets[s].vendor?.[state.selected] || {};
         const vs = [isNum(v.readiness) && `Readiness ${v.readiness}`, isNum(v.body_battery) && `Body Battery ${v.body_battery}`].filter(Boolean).join(' · ');
-        return `<tr${dimmed(s) ? ' class="dim"' : ''}><td><span ${srcAttr(s)}>${SOURCES[s].name}</span></td><td class="r">${isNum(b?.score) ? Math.round(b.score) : b?.insufficient ? '<span class="fine">too little data</span>' : '—'}</td><td class="r">${b ? Math.round(b.coverage * 100) + '%' : '—'}</td><td class="muted">${vs || '—'}</td></tr>`;
+        return `<tr${dimmed(s) ? ' class="dim"' : ''}><td><span ${srcAttr(s)}>${sourceName(s)}</span></td><td class="r">${isNum(b?.score) ? Math.round(b.score) : b?.insufficient ? '<span class="fine">too little data</span>' : '—'}</td><td class="r">${b ? Math.round(b.coverage * 100) + '%' : '—'}</td><td class="muted">${vs || '—'}</td></tr>`;
       }).join('')}</tbody></table>
     </section>
   </div>`;

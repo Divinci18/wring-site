@@ -25,7 +25,7 @@
 //                 tolerance and by at least twice as much as the other. If that
 //                 can't be decided, the day is counted for neither.
 
-import { METRICS, METRIC_IDS, SOURCES } from './model.js';
+import { METRICS, METRIC_IDS, SOURCES, sourceName } from './model.js';
 import { STATUS } from './fusion.js';
 import { addDays, fromKey, isNum, median } from './util.js';
 
@@ -248,7 +248,7 @@ const rank = (m) => ({ reduced: 3, pattern: 3, probation: 2, ok: 0 })[m] ?? 0;
 
 export function describe(r, fmtDate = (d) => d, P = PROBATION) {
   const meta = METRICS[r.metric];
-  const name = SOURCES[r.source].name;
+  const name = sourceName(r.source);
   const ep = r.episodes.at(-1);
   const days = (ws) => ws.map((i) => WEEKDAYS[i]).join(', ');
   if (r.current.mode === 'probation') {

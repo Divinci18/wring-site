@@ -32,9 +32,9 @@
         <a href="#live" data-view="live" data-tech><span class="ni" aria-hidden="true">♥</span>Live pairing</a>
         <a href="#sources" data-view="sources"><span class="ni" aria-hidden="true">⟳</span>Sources &amp; sync</a>
         <a href="#formula" data-view="formula" data-tech><span class="ni" aria-hidden="true">ƒ</span>Formula</a>
+        <a href="#settings" data-view="settings"><span class="ni" aria-hidden="true">⚙</span>Settings</a>
         <a href="#about" data-view="about"><span class="ni" aria-hidden="true">i</span>About</a>
       </nav>
-      <label class="tech-switch" for="tech-toggle"><input type="checkbox" role="switch" id="tech-toggle" checked /> <span>Technical details<span class="fine">Device agreement, probation, formulas and sensor checks</span></span></label>
       <div class="sidebar-foot">
         <div id="source-dots" class="source-dots"></div>
         <p class="fine">General wellness only, not a medical device. Data stays in this browser. <a href="#about">About</a></p>
@@ -42,32 +42,34 @@
     </aside>
 
     <main class="main">
-      <header class="topbar">
-        <div class="title-wrap">
-          <button class="icon-btn menu-btn" id="menu-btn" aria-controls="sidebar" aria-expanded="false" aria-label="Open menu">☰</button>
-          <div>
+      <header class="topbar" id="topbar">
+        <div class="title-block">
           <h1 id="view-title">Overview</h1>
           <p id="view-sub" class="sub"></p>
-          </div>
         </div>
-        <div class="topbar-actions">
-          <div class="day-nav" id="day-nav" hidden>
-            <button class="icon-btn" id="day-prev" aria-label="Previous day">‹</button>
-            <button class="btn day-btn" id="day-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="cal-pop"><span aria-hidden="true">▦</span> <span id="day-label"></span></button>
-            <button class="icon-btn" id="day-next" aria-label="Next day">›</button>
-            <div id="cal-pop" class="cal-pop" role="dialog" aria-label="Choose a day" hidden></div>
-          </div>
-          <button id="demo-toggle" class="badge demo-toggle" role="switch" aria-checked="false" title="Show simulated demo data instead of your own"><span class="knob" aria-hidden="true"></span>Demo data</button>
-          <div class="seg" role="group" aria-label="Range" id="range-seg">
-            <button data-range="7">7D</button><button data-range="30">30D</button><button data-range="90">90D</button>
-          </div>
-          <button class="icon-btn" id="theme-btn" aria-label="Switch between light and dark theme">☀</button>
+        <div class="day-nav" id="day-nav" hidden>
+          <button class="icon-btn" id="day-prev" aria-label="Previous day">‹</button>
+          <button class="btn day-btn" id="day-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="cal-pop"><span aria-hidden="true">▦</span> <span id="day-label"></span></button>
+          <button class="icon-btn" id="day-next" aria-label="Next day">›</button>
+          <div id="cal-pop" class="cal-pop" role="dialog" aria-label="Choose a day" hidden></div>
         </div>
+        <div class="seg range-seg" role="group" aria-label="Range" id="range-seg">
+          <button data-range="7">7D</button><button data-range="30">30D</button><button data-range="90">90D</button>
+        </div>
+        <button id="demo-toggle" class="badge demo-toggle" role="switch" aria-checked="false" title="Demo data is on: tap to turn it off"><span class="knob" aria-hidden="true"></span>Demo</button>
       </header>
       <div id="focus-bar" class="focus-bar" hidden></div>
       <div id="view" class="view" tabindex="-1" aria-live="polite"></div>
     </main>
   </div>
+  <!-- phones: the main sections along the bottom; More opens the full menu -->
+  <nav class="bnav" aria-label="Main sections">
+    <a href="#overview" data-view="overview"><span class="bi" aria-hidden="true">◎</span><span>Overview</span></a>
+    <a href="#charge" data-view="charge"><span class="bi" aria-hidden="true">ϟ</span><span>Charge</span></a>
+    <a href="#devices" data-view="devices"><span class="bi" aria-hidden="true">⌚</span><span>Devices</span></a>
+    <a href="#sources" data-view="sources"><span class="bi" aria-hidden="true">⟳</span><span>Sync</span></a>
+    <button type="button" id="menu-btn" aria-controls="sidebar" aria-expanded="false" aria-label="Open menu"><span class="bi" aria-hidden="true">☰</span><span>More</span></button>
+  </nav>
   <div id="scrim" class="scrim" hidden></div>
   <div id="toast" class="toast" role="status" hidden></div>
   <script type="module" src="js/main.js"></script>

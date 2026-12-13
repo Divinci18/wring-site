@@ -1,6 +1,6 @@
 // Wring app shell: navigation, the device filter bar, theme and start-up.
 // Each page lives in js/views/; shared state and helpers in js/views/shared.js.
-import { SOURCES, SOURCE_IDS } from './core/model.js';
+import { SOURCES, SOURCE_IDS, sourceName } from './core/model.js';
 import { store } from './core/store.js';
 import { serverStatus } from './sources/oura.js';
 import { esc, longDate } from './ui/charts.js';
@@ -17,30 +17,36 @@ import { autoSyncHealthConnect, consumeNativeShares, consumeShared, viewSources 
 import { isNativeApp } from './sources/hcnative.js';
 import { viewFormula } from './views/formula.js';
 import { viewAbout } from './views/about.js';
+import { applyLook, viewSettings } from './views/settings.js';
+import { enterView, initMotion } from './ui/motion.js';
+import { initAutoHide } from './ui/autohide.js';
 
 export { INTENDED_USE } from './views/about.js';
 
 // ------------------------------------------------------------------ shell
 // Pages that show metrics; with no data in the chosen range they say so instead.
 const DATA_VIEWS = { overview: 'Overview', charge: 'Charge', compare: 'Compare' };
-const VIEWS = { overview: viewOverview, charge: viewCharge, compare: viewCompare, devices: viewDevices, live: viewLive, sources: viewSources, formula: viewFormula, about: viewAbout };
+const VIEWS = { overview: viewOverview, charge: viewCharge, compare: viewCompare, devices: viewDevices, live: viewLive, sources: viewSources, formula: viewFormula, settings: viewSettings, about: viewAbout };
 
 function render() {
   state.cleanups.forEach((f) => f());
   state.cleanups = [];
   const name = (location.hash.slice(1).split('?')[0] || 'overview');
   const view = VIEWS[name] ? name : 'overview';
-  document.querySelectorAll('.nav a').forEach((a) => a.classList.toggle('active', a.dataset.view === view));
+  document.querySelectorAll('.nav a, .bnav a').forEach((a) => a.classList.toggle('active', a.dataset.view === view));
   document.querySelectorAll('#range-seg button').forEach((b) => { const on = Number(b.dataset.range) === state.range; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
-  document.querySelectorAll('.nav a').forEach((a) => (a.ariaCurrent = a.dataset.view === view ? 'page' : null));
-  document.getElementById('source-dots').innerHTML = paired().map((s) => `<span ${srcAttr(s)}>${SOURCES[s].name} ${!state.all[s] ? '· no data' : !included(s) ? '· excluded' : state.all[s].demo ? '· demo' : ''}</span>`).join('');
+  document.querySelectorAll('.nav a, .bnav a').forEach((a) => (a.ariaCurrent = a.dataset.view === view ? 'page' : null));
+  document.getElementById('source-dots').innerHTML = paired().map((s) => `<span ${srcAttr(s)}>${sourceName(s)} ${!state.all[s] ? '· no data' : !included(s) ? '· excluded' : state.all[s].demo ? '· demo' : ''}</span>`).join('');
   document.body.classList.toggle('simple', !techOn());
-  document.getElementById('tech-toggle').checked = techOn();
-  renderFocusBar();
+  applyLook();
+  renderFocusBar(!['settings', 'sources', 'formula', 'about'].includes(view));
   renderDayNav(DATA_VIEWS[view]);
+  document.getElementById('range-seg').hidden = !DATA_VIEWS[view];
   const root = document.getElementById('view');
   if (DATA_VIEWS[view] && (!Object.keys(state.datasets).length || noDataInRange())) noDataView(root, DATA_VIEWS[view]);
   else VIEWS[view](root);
+  // a page that was just opened animates in; redraws of the same page don't
+  if (view !== lastView) { lastView = view; enterView(root); }
   root.querySelectorAll('[data-adj]').forEach((b) => (b.onclick = () => {
     state.showAdjusted = !state.showAdjusted;
     render();
@@ -48,6 +54,8 @@ function render() {
   }));
   if (view !== 'compare') root.querySelectorAll('.mlink[data-m]').forEach((el) => (el.onclick = () => { state.metric = el.dataset.m; }));
 }
+
+let lastView = null;
 
 // ------------------------------------------------------------------ day picker
 // ‹ day › in the top bar on the data pages; the middle button opens a month
@@ -128,17 +136,17 @@ function noDataView(root, title) {
 
 // The device filter row under the page title, on every page. Hidden until two
 // devices feed the metrics. The same filter is set by clicking any device name.
-function renderFocusBar() {
+function renderFocusBar(relevant = true) {
   const bar = document.getElementById('focus-bar');
   const ids = SOURCE_IDS.filter((s) => state.datasets[s]);
-  // the simple view has no device filter
-  bar.hidden = ids.length < 2 || !techOn();
+  // the simple view has no device filter; pages without device data don't need it
+  bar.hidden = ids.length < 2 || !techOn() || !relevant;
   if (bar.hidden) return;
   const btn = (s, label) => {
     const on = (state.focus ?? '') === s;
     return `<button data-focus-btn="${s}" class="${on ? 'on' : ''}" aria-pressed="${on}">${s ? `<span class="src${dimmed(s) ? ' dim' : ''}" style="--c:${srcColor(s)}">${esc(label)}</span>` : esc(label)}</button>`;
   };
-  bar.innerHTML = `<span class="fine" id="focus-label">Show metrics for</span><div class="seg" role="group" aria-labelledby="focus-label">${btn('', 'All devices')}${ids.map((s) => btn(s, SOURCES[s].name)).join('')}</div>${state.focus ? `<span class="fine">${esc(focusName())}'s own values · other devices greyed out</span>` : ''}`;
+  bar.innerHTML = `<span class="fine" id="focus-label">Show metrics for</span><div class="seg" role="group" aria-labelledby="focus-label">${btn('', 'All devices')}${ids.map((s) => btn(s, sourceName(s))).join('')}</div>${state.focus ? `<span class="fine">${esc(focusName())}'s own values · other devices greyed out</span>` : ''}`;
   bar.querySelectorAll('[data-focus-btn]').forEach((b) => (b.onclick = () => {
     const s = b.dataset.focusBtn;
     setFocus(s || null);
@@ -146,12 +154,12 @@ function renderFocusBar() {
   }));
 }
 
-// Follows the operating system until the person picks a theme with the button.
+// Follows the operating system until the person picks a theme in Settings.
 function applyTheme() {
   const saved = store.rawTheme();
   const theme = saved || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
   document.documentElement.dataset.theme = theme;
-  document.getElementById('theme-btn').textContent = theme === 'light' ? '☾' : '☀';
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'light' ? '#f4f4f2' : '#0b0b0b');
   return theme;
 }
 
@@ -195,14 +203,10 @@ async function init() {
   });
   initDrawer({ sidebar: document.getElementById('sidebar'), button: document.getElementById('menu-btn'), scrim: document.getElementById('scrim'), main: document.querySelector('.main') });
   bindDayNav();
-  document.getElementById('tech-toggle').onchange = (e) => setTechnical(e.target.checked);
   document.getElementById('demo-toggle').onclick = () => setDemo(!isDemo());
-  document.getElementById('theme-btn').onclick = () => {
-    store.saveSettings({ theme: document.documentElement.dataset.theme === 'light' ? 'dark' : 'light' });
-    state.settings = store.settings();
-    applyTheme();
-    render();
-  };
+  document.addEventListener('wring:theme', applyTheme);
+  initAutoHide(document.getElementById('topbar'));
+  initMotion({ haptics: isNativeApp() });
   window.addEventListener('hashchange', () => { render(); if (/shared=\d/.test(location.hash)) consumeShared(); });
   // Android app: the native side fires these when the app comes back and when files are shared to it
   window.addEventListener('wringresume', () => autoSyncHealthConnect());

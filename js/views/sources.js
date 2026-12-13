@@ -1,5 +1,5 @@
 // Sources & sync: phone and file imports, Apple Health mapping, Oura and Garmin sync, backup.
-import { SOURCES, SOURCE_IDS, METRIC_IDS } from '../core/model.js';
+import { SOURCES, SOURCE_IDS, METRIC_IDS, sourceName } from '../core/model.js';
 import { store } from '../core/store.js';
 import { todayKey, isNum } from '../core/util.js';
 import { syncOura } from '../sources/oura.js';
@@ -60,7 +60,7 @@ export function viewSources(root) {
     <div class="row">
       <label class="btn btn-primary file">Choose files<input type="file" multiple accept=".zip,.xml,.csv,.json,.db,.fit,application/zip,application/x-zip-compressed,text/xml,application/xml,text/csv,application/json,application/vnd.sqlite3,application/x-sqlite3" data-import="any"/></label>
       <label class="fine" for="csv-src-any">A plain CSV is for</label>
-      <select id="csv-src-any">${SOURCE_IDS.map((x) => `<option value="${x}" ${x === 'zepp' ? 'selected' : ''}>${SOURCES[x].name}</option>`).join('')}</select>
+      <select id="csv-src-any">${SOURCE_IDS.map((x) => `<option value="${x}" ${x === 'zepp' ? 'selected' : ''}>${sourceName(x)}</option>`).join('')}</select>
     </div>
     <div id="imp-status" class="imp-status" role="status" aria-live="polite" hidden><progress id="imp-progress" max="1"></progress><span id="imp-text"></span></div>
   </section>
@@ -109,7 +109,7 @@ export function viewSources(root) {
   <section class="card stack">
     <div class="card-h"><h2>Ultrahuman, WHOOP, Fitbit, Apple Watch and Huawei</h2><span class="sub">import by file · no cloud sync yet</span></div>
     <div class="table-scroll"><table><thead><tr><th>Device</th><th>Data</th><th>How to get data in</th></tr></thead><tbody>
-      ${NEW_DEVICES.map((x) => `<tr><td><span ${srcAttr(x)}>${esc(SOURCES[x].name)}</span>${paired().includes(x) ? '' : ' <span class="fine">· not paired</span>'}</td><td>${info(x)}</td><td class="fine">${esc(SOURCES[x].routes)}</td></tr>`).join('')}
+      ${NEW_DEVICES.map((x) => `<tr><td><span ${srcAttr(x)}>${esc(sourceName(x))}</span>${paired().includes(x) ? '' : ' <span class="fine">· not paired</span>'}</td><td>${info(x)}</td><td class="fine">${esc(SOURCES[x].routes)}</td></tr>`).join('')}
     </tbody></table></div>
     <p class="fine">Use <b>Choose files</b> above for an Apple Health export (Wring suggests which app is which device), or <b>Import any CSV</b> below with the device picked. Importing data pairs the device. Choose which devices feed your metrics on the <a href="#devices">Devices</a> page.</p>
   </section>
@@ -117,13 +117,13 @@ export function viewSources(root) {
     <section class="card stack">
       <h2>Import any CSV</h2>
       <p class="fine">One row per day: a <code>date</code> column plus any of <code>${METRIC_IDS.join(', ')}</code>. Sleep in minutes, temperature as deviation in °C.</p>
-      <div class="row"><select id="csv-src">${SOURCE_IDS.map((x) => `<option value="${x}">${SOURCES[x].model}</option>`).join('')}</select><label class="btn file">Choose CSV<input type="file" accept=".csv" data-import="csv"/></label></div>
+      <div class="row"><select id="csv-src">${SOURCE_IDS.map((x) => `<option value="${x}">${esc(sourceName(x))}</option>`).join('')}</select><label class="btn file">Choose CSV<input type="file" accept=".csv" data-import="csv"/></label></div>
     </section>
     <section class="card stack">
       <h2>Your data</h2>
       <p class="fine">Everything is stored only in this browser. Export a backup in the open <code>wring/v1</code> format. Demo data is simulated and never stored: turning it on hides your own data without deleting it, and importing data turns it off.</p>
       <div class="row"><button class="btn" id="export">Export all (JSON)</button><button class="btn" id="demo" role="switch" aria-checked="${isDemo()}">${isDemo() ? 'Turn demo data off' : 'Show demo data'}</button><button class="btn btn-danger" id="clear">Delete all data</button></div>
-      <div class="row">${SOURCE_IDS.filter((x) => state.real[x]).map((x) => `<button class="btn" data-remove="${x}">Remove ${SOURCES[x].name} data</button>`).join('')}</div>
+      <div class="row">${SOURCE_IDS.filter((x) => state.real[x]).map((x) => `<button class="btn" data-remove="${x}">Remove ${sourceName(x)} data</button>`).join('')}</div>
     </section>
   </div>`;
 
@@ -176,13 +176,13 @@ export function viewSources(root) {
   root.querySelectorAll('[data-remove]').forEach((b) => (b.onclick = () => {
     const x = b.dataset.remove;
     const n = Object.keys(state.real[x]?.days || {}).length;
-    if (!confirm(`Remove ${SOURCES[x].name}'s ${n} day${n === 1 ? '' : 's'} of data from this browser? This can't be undone. Export a backup first if you want to keep it.`)) return;
+    if (!confirm(`Remove ${sourceName(x)}'s ${n} day${n === 1 ? '' : 's'} of data from this browser? This can't be undone. Export a backup first if you want to keep it.`)) return;
     // the device stays paired (unpairing is on the Devices page)
     store.setDevice(x, { paired: true });
     store.removeDataset(x);
     recompute();
     render();
-    toast(`${SOURCES[x].name} data removed`);
+    toast(`${sourceName(x)} data removed`);
   }));
 }
 
@@ -226,7 +226,7 @@ async function importFlow(files, { csvSource = 'zepp' } = {}) {
     if (res.datasets.some((d) => !d.demo) && leaveDemo()) res.notes.push('demo data off');
     for (const ds of res.datasets) {
       store.mergeDataset(ds);
-      msgs.push(`${SOURCES[ds.source].name}: ${Object.keys(ds.days).length} days`);
+      msgs.push(`${sourceName(ds.source)}: ${Object.keys(ds.days).length} days`);
     }
     const hub = res.apple ?? res.healthConnect;
     if (res.apple && res.healthConnect) res.notes.push('Import the Apple Health and Health Connect exports one at a time; the Health Connect one was skipped.');
@@ -274,7 +274,7 @@ function appleMappingCard() {
       const dev = nm && x.device.manufacturer && nm.toLowerCase().startsWith(x.device.manufacturer.toLowerCase()) ? nm : [x.device.manufacturer, nm].filter(Boolean).join(' ');
       return `<div class="ah-row"><div class="ah-info"><b>${esc(x.name)}</b>${dev ? ` <span class="fine">· ${esc(dev)}</span>` : ''}
         <div class="fine">${x.days} day${x.days === 1 ? '' : 's'}${x.first ? ` (${esc(x.first)} → ${esc(x.last)})` : ''} · ${x.metrics.map((m) => (m === 'hrv' ? `HRV (${rmssd ? 'RMSSD' : 'SDNN'})` : AH_METRIC_TEXT[m] ?? m)).join(', ')}</div></div>
-        <div class="ah-pick"><label class="fine" for="ah-${i}">Import as</label><select id="ah-${i}" data-ah="${i}">${opt('', !x.suggested, "Don't import")}${SOURCE_IDS.map((sid) => opt(sid, x.suggested === sid, SOURCES[sid].name)).join('')}</select></div></div>`;
+        <div class="ah-pick"><label class="fine" for="ah-${i}">Import as</label><select id="ah-${i}" data-ah="${i}">${opt('', !x.suggested, "Don't import")}${SOURCE_IDS.map((sid) => opt(sid, x.suggested === sid, sourceName(sid))).join('')}</select></div></div>`;
     }).join('')}</div>
     ${rmssd
       ? '<label class="check fine" for="ah-hrv"><input type="checkbox" id="ah-hrv" checked/> Include HRV. Health Connect keeps RMSSD, the same measure the vendors\' own apps and APIs use.</label>'
@@ -321,7 +321,7 @@ export async function autoSyncHealthConnect() {
     saveHubAuto({ last: Date.now() });
     if (list.length) { recompute(); render(); }
     if (fresh.length) toast(`Health Connect has data from ${fresh.slice(0, 3).join(', ')} too. Sync on the Sources page to choose its device.`, 7000);
-    else if (list.length) toast(`Synced from Health Connect: ${list.map((d) => SOURCES[d.source].name).join(', ')}${skipped ? `. ${skipped}` : ''}`, skipped ? 8000 : undefined);
+    else if (list.length) toast(`Synced from Health Connect: ${list.map((d) => sourceName(d.source)).join(', ')}${skipped ? `. ${skipped}` : ''}`, skipped ? 8000 : undefined);
   } catch (e) {
     // permission taken away, Health Connect gone: say so once, keep the setting
     if (!auto.warned) toast(`Couldn't sync Health Connect: ${e.message}`, 7000);
@@ -369,7 +369,7 @@ function bindAppleMapping(root) {
       state.pendingApple = null;
       recompute();
       render();
-      toast(`${parsed.via ?? 'Apple Health'}: ${list.map((d) => `${SOURCES[d.source].name} ${Object.keys(d.days).length} days`).join(' · ')}${hadDemo ? ' · demo data off' : ''}`, 6000);
+      toast(`${parsed.via ?? 'Apple Health'}: ${list.map((d) => `${sourceName(d.source)} ${Object.keys(d.days).length} days`).join(' · ')}${hadDemo ? ' · demo data off' : ''}`, 6000);
     } catch (e) {
       toast(e.message, 8000);
     }

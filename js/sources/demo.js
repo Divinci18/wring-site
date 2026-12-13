@@ -55,7 +55,7 @@ export function generateDemo({ days = 120, end = todayKey(), seed = 7, allDevice
 
   const now = Date.now();
   const make = (source, device) => ({ schema: 'wring/v1', source, demo: true, device, days: {}, vendor: {} });
-  const garmin = make('garmin', { vendor: 'Garmin', model: 'Instinct 2 Solar', firmware: '17.05', battery: 81, batteryAt: new Date(now - 2 * 3.6e6).toISOString(), lastSync: new Date(now - 2 * 3.6e6).toISOString(), extra: { solarIntensityToday: 42 } });
+  const garmin = make('garmin', { vendor: 'Garmin', model: 'Instinct 2S Solar', firmware: '17.05', battery: 81, batteryAt: new Date(now - 2 * 3.6e6).toISOString(), lastSync: new Date(now - 2 * 3.6e6).toISOString(), extra: { solarIntensityToday: 42 } });
   const zepp = make('zepp', { vendor: 'Amazfit', model: 'Amazfit Band 7', firmware: '3.1.2.4', battery: 64, batteryAt: new Date(now - 50 * 3.6e6).toISOString(), lastSync: new Date(now - 50 * 3.6e6).toISOString() });
   const oura = make('oura', { vendor: 'Oura', model: 'Oura Ring Gen3 Horizon', firmware: '2.10.4', battery: 23, batteryAt: new Date(now - 0.6 * 3.6e6).toISOString(), lastSync: new Date(now - 0.6 * 3.6e6).toISOString() });
 

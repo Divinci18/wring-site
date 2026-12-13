@@ -1,5 +1,5 @@
 // Overview: Charge, wellbeing, today's readings across devices, insights and device status.
-import { SOURCES, SOURCE_IDS, METRICS, METRIC_IDS, mixedRoutes } from '../core/model.js';
+import { SOURCES, SOURCE_IDS, METRICS, METRIC_IDS, mixedRoutes, sourceName } from '../core/model.js';
 import { compareAll, agreementInsights, STATUS } from '../core/fusion.js';
 import { COMPONENTS } from '../core/charge.js';
 import { assessWellbeing } from '../core/wellbeing.js';
@@ -48,7 +48,7 @@ export function viewOverview(root) {
           ${showAdj() ? adjChargeBlock(c, adjCharge(state.end), state.end) : ''}
         </div>
       </div>
-      <div class="mini-scores">${F ? `<div class="mini dim"><div class="l"><span class="src dim" data-focus="" role="button" tabindex="0" title="Show all devices" style="--c:var(--src-fused)">All devices</span></div><div class="v">${isNum(fc.score) ? Math.round(fc.score) : '—'}</div></div>` : ''}${paired().filter(included).map((s) => `<div class="mini${dimmed(s) ? ' dim' : s === F ? ' on' : ''}"><div class="l"><span ${srcAttr(s)}>${SOURCES[s].name} only</span></div><div class="v">${isNum(fc.bySource[s]?.score) ? Math.round(fc.bySource[s].score) : '—'}</div>${!isNum(fc.bySource[s]?.score) ? `<div class="fine">${state.datasets[s] ? 'not enough data today' : 'no data yet'}</div>` : ''}</div>`).join('')}</div>
+      <div class="mini-scores">${F ? `<div class="mini dim"><div class="l"><span class="src dim" data-focus="" role="button" tabindex="0" title="Show all devices" style="--c:var(--src-fused)">All devices</span></div><div class="v">${isNum(fc.score) ? Math.round(fc.score) : '—'}</div></div>` : ''}${paired().filter(included).map((s) => `<div class="mini${dimmed(s) ? ' dim' : s === F ? ' on' : ''}"><div class="l"><span ${srcAttr(s)}>${sourceName(s)} only</span></div><div class="v">${isNum(fc.bySource[s]?.score) ? Math.round(fc.bySource[s].score) : '—'}</div>${!isNum(fc.bySource[s]?.score) ? `<div class="fine">${state.datasets[s] ? 'not enough data today' : 'no data yet'}</div>` : ''}</div>`).join('')}</div>
     </section>
     <section class="card">
       <div class="card-h"><h2>Physiological wellbeing</h2><span class="row">${adjToggle('wb')}<span class="sub">last 7 days vs your baseline</span></span></div>
@@ -127,7 +127,7 @@ function simpleNotes(wb) {
   for (const s of SOURCE_IDS) {
     if (!state.datasets[s]) continue;
     const h = deviceHealth(s, state.datasets[s], state.end, latestFw(s));
-    const name = SOURCES[s].name;
+    const name = sourceName(s);
     if (h.battery.status === HEALTH.BAD || h.battery.status === HEALTH.WARN) items.push({ tone: h.battery.status, text: `${name}: battery ${h.battery.text}` });
     if (h.firmware.status === HEALTH.WARN) items.push({ tone: 'warning', text: `${name}: software update available` });
     if (h.sync.status === HEALTH.BAD) items.push({ tone: 'warning', text: `${name}: ${h.sync.text}` });
@@ -169,9 +169,9 @@ function metricTile(m) {
   return `<div class="tile" data-m="${m}" role="button" tabindex="0" aria-label="${esc(METRICS[m].label)}${F ? ` from ${esc(focusName())}` : ''}: ${esc(val(m, v))} ${esc(METRICS[m].unit)}, ${esc(stText)}. Open comparison.">
     <div class="tile-top"><h3>${esc(METRICS[m].label)}</h3>${chip(st, stText)}</div>
     <div class="tile-top"><div class="tile-v num">${val(m, v)}${unit(m, v)}</div>${spark}</div>
-    <div class="tile-src">${SOURCE_IDS.filter((s) => s in f.sources).map((s) => `<div class="${dimmed(s) ? 'dim' : ''}"><span ${srcAttr(s, '', false)}>${SOURCES[s].name}</span><span class="num ${f.outlier === s ? 'out' : ''}" ${f.outlier === s ? 'title="Outlier, excluded from the consensus"' : ''}>${val(m, f.sources[s])}${f.outlier === s ? ' · outlier' : ''}${s === F ? '' : diff(f.sources[s])}</span></div>`).join('')}${F && Object.keys(f.sources).length > 1 ? `<div class="dim"><span class="src dim" style="--c:var(--src-fused)">Consensus</span><span class="num">${val(m, f.value)}${diff(f.value)}</span></div>` : ''}</div>
+    <div class="tile-src">${SOURCE_IDS.filter((s) => s in f.sources).map((s) => `<div class="${dimmed(s) ? 'dim' : ''}"><span ${srcAttr(s, '', false)}>${sourceName(s)}</span><span class="num ${f.outlier === s ? 'out' : ''}" ${f.outlier === s ? 'title="Outlier, excluded from the consensus"' : ''}>${val(m, f.sources[s])}${f.outlier === s ? ' · outlier' : ''}${s === F ? '' : diff(f.sources[s])}</span></div>`).join('')}${F && Object.keys(f.sources).length > 1 ? `<div class="dim"><span class="src dim" style="--c:var(--src-fused)">Consensus</span><span class="num">${val(m, f.value)}${diff(f.value)}</span></div>` : ''}</div>
     ${st === STATUS.PARTIAL ? '<div class="fine">So far today. Devices sync at different times, so this isn\'t graded until tomorrow.</div>' : ''}
-    ${!F && ref && Object.keys(f.sources).length > 1 && st !== STATUS.PARTIAL ? `<div class="fine">Consensus on ${esc(SOURCES[ref].name)}'s scale</div>` : ''}
+    ${!F && ref && Object.keys(f.sources).length > 1 && st !== STATUS.PARTIAL ? `<div class="fine">Consensus on ${esc(sourceName(ref))}'s scale</div>` : ''}
     ${date !== state.end ? `<div class="fine">from ${longDate(date)}</div>` : ''}
     ${probs.length ? `<div class="tile-prob">${probs.map((r) => probChip(r)).join('')}</div>` : ''}
     ${adj ? `<div class="fine adj-v">Adjusted: <b>${val(m, adj.value)}</b>${unit(m, adj.value)}</div>` : ''}
@@ -218,10 +218,10 @@ function deviceStrip() {
   return `<div class="table-scroll"><table><thead><tr><th>Device</th><th>Battery</th><th>Sync</th><th>Firmware</th><th>Sensors</th></tr></thead><tbody>${paired().map((s) => {
     const h = deviceHealth(s, state.all[s], state.end, latestFw(s));
     const dim = dimmed(s) ? ' class="dim"' : '';
-    if (!h.connected) return `<tr><td><span ${srcAttr(s)}>${SOURCES[s].name}</span></td><td colspan="4" class="muted">No data yet · <a href="#sources">import</a></td></tr>`;
-    if (!included(s)) return `<tr class="dim"><td><span ${srcAttr(s)}>${SOURCES[s].name}</span></td><td colspan="4">${chip('none', 'Excluded from metrics')} <a class="fine" href="#devices">change</a></td></tr>`;
+    if (!h.connected) return `<tr><td><span ${srcAttr(s)}>${sourceName(s)}</span></td><td colspan="4" class="muted">No data yet · <a href="#sources">import</a></td></tr>`;
+    if (!included(s)) return `<tr class="dim"><td><span ${srcAttr(s)}>${sourceName(s)}</span></td><td colspan="4">${chip('none', 'Excluded from metrics')} <a class="fine" href="#devices">change</a></td></tr>`;
     const bad = h.sensors.filter((x) => [HEALTH.BAD, HEALTH.WARN].includes(x.check.status)).length;
-    return `<tr${dim}><td><span ${srcAttr(s)}>${SOURCES[s].name}</span></td>
+    return `<tr${dim}><td><span ${srcAttr(s)}>${sourceName(s)}</span></td>
       <td>${chip(h.battery.status, isNum(h.device.battery) ? `${Math.round(h.device.battery)}%` : '—')}</td>
       <td>${chip(h.sync.status, h.sync.hours != null ? (h.sync.hours < 24 ? `${Math.max(1, Math.round(h.sync.hours))}h` : `${Math.round(h.sync.hours / 24)}d`) : '—')}</td>
       <td>${chip(h.firmware.status, h.firmware.status === HEALTH.WARN ? 'Update' : h.firmware.status === HEALTH.OK ? 'Latest' : 'Unknown')}</td>

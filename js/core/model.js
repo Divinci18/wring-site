@@ -14,7 +14,7 @@ export const SOURCES = {
   garmin: {
     id: 'garmin',
     name: 'Garmin',
-    model: 'Instinct 2 Solar',
+    model: 'Garmin watch',
     form: 'Wrist watch',
     icon: '⌚',
     color: 'var(--src-garmin)',
@@ -34,7 +34,7 @@ export const SOURCES = {
   zepp: {
     id: 'zepp',
     name: 'Amazfit',
-    model: 'Amazfit Band (Zepp)',
+    model: 'Amazfit band',
     form: 'Wrist band',
     icon: '▭',
     color: 'var(--src-zepp)',
@@ -53,7 +53,7 @@ export const SOURCES = {
   oura: {
     id: 'oura',
     name: 'Oura',
-    model: 'Oura Ring Gen3',
+    model: 'Oura Ring',
     form: 'Smart ring',
     icon: '◯',
     color: 'var(--src-oura)',
@@ -77,7 +77,7 @@ export const SOURCES = {
   ultrahuman: {
     id: 'ultrahuman',
     name: 'Ultrahuman',
-    model: 'Ultrahuman Ring AIR',
+    model: 'Ultrahuman Ring',
     form: 'Smart ring',
     icon: '◯',
     color: 'var(--src-ultrahuman)',
@@ -99,7 +99,7 @@ export const SOURCES = {
   whoop: {
     id: 'whoop',
     name: 'WHOOP',
-    model: 'WHOOP 4.0 / MG',
+    model: 'WHOOP band',
     form: 'Wrist or arm strap',
     icon: '▬',
     color: 'var(--src-whoop)',
@@ -120,7 +120,7 @@ export const SOURCES = {
   fitbit: {
     id: 'fitbit',
     name: 'Fitbit',
-    model: 'Fitbit (e.g. Charge 6)',
+    model: 'Fitbit tracker',
     form: 'Wrist band',
     icon: '▭',
     color: 'var(--src-fitbit)',
@@ -161,7 +161,7 @@ export const SOURCES = {
   huawei: {
     id: 'huawei',
     name: 'Huawei',
-    model: 'Huawei Watch / Band',
+    model: 'Huawei watch',
     form: 'Wrist watch or band',
     icon: '⌚',
     color: 'var(--src-huawei)',
@@ -181,6 +181,28 @@ export const SOURCES = {
 };
 
 export const SOURCE_IDS = Object.keys(SOURCES);
+
+// ---- the name a device is shown by ----
+// The device's own name when its data says which model it is (Oura API ring
+// config, Garmin device list, Health Connect / Apple Health device records,
+// .fit files), otherwise the brand. The `model` in SOURCES is only a placeholder.
+const shownNames = {};
+export function deviceName(source, dataset) {
+  const s = SOURCES[source];
+  if (!s) return String(source);
+  const model = String(dataset?.device?.model ?? '').trim();
+  if (!model || model === s.model) return s.name;
+  const low = model.toLowerCase();
+  // "Instinct 2S Solar" alone doesn't say Garmin, but "Oura Ring Gen3" does
+  if (low.includes(s.name.toLowerCase()) || (dataset.device.vendor && low.includes(String(dataset.device.vendor).toLowerCase()))) return model;
+  return /^(ring|watch|band|tracker|phone|device)$/i.test(model) ? `${s.name} ${model}` : model;
+}
+/** Sets the names to show, from the datasets in view ({ [source]: dataset }). */
+export function setDeviceNames(datasets = {}) {
+  for (const id of SOURCE_IDS) shownNames[id] = deviceName(id, datasets[id]);
+}
+/** The name to show for a device: its own model name when known, else the brand. */
+export const sourceName = (source) => shownNames[source] ?? SOURCES[source]?.name ?? String(source);
 
 // ---- device pairing (which devices you own) and inclusion in the metrics ----
 // prefs: settings.devices = { [id]: { paired?: boolean, include?: boolean } }.

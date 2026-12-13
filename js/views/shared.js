@@ -1,6 +1,6 @@
 // Shared state and helpers for the views: the analysis results, caches, the
 // device filter, probation helpers and small HTML builders. No view code here.
-import { SOURCES, SOURCE_IDS, METRICS, METRIC_IDS, isIncluded, pairedIds, activeDatasets, focusOn, mixedRoutes } from '../core/model.js';
+import { SOURCES, SOURCE_IDS, METRICS, METRIC_IDS, isIncluded, pairedIds, activeDatasets, focusOn, mixedRoutes, setDeviceNames, sourceName } from '../core/model.js';
 import { buildConsensus, detectDayShift, STATUS } from '../core/fusion.js';
 import { computeCharge } from '../core/charge.js';
 import { runProbation, activeOn } from '../core/probation.js';
@@ -71,6 +71,7 @@ export function recompute() {
   // demo datasets stored by older versions are dropped: demo is a view now
   state.real = Object.fromEntries(Object.entries(store.loadDatasets()).filter(([, d]) => !d.demo));
   state.all = isDemo() ? demoSets() : state.real;
+  setDeviceNames(state.all);
   state.datasets = activeDatasets(state.all, devicePrefs());
   if (state.focus && !state.datasets[state.focus]) state.focus = null; // excluded, unpaired or removed
   const today = todayKey();
@@ -191,7 +192,7 @@ export function downWeighted(date, metrics = METRIC_IDS) {
 }
 export const MODE_TEXT = { probation: 'On probation', reduced: 'Less reliance', pattern: 'Less reliance on some days', ok: 'Cleared' };
 export const MODE_TONE = { probation: 'warning', reduced: 'minor', pattern: 'minor', ok: 'congruent' };
-export const probChip = (r, withName = true) => chip(MODE_TONE[r.mode], `${withName ? SOURCES[r.source].name + ': ' : ''}${MODE_TEXT[r.mode]}`);
+export const probChip = (r, withName = true) => chip(MODE_TONE[r.mode], `${withName ? sourceName(r.source) + ': ' : ''}${MODE_TEXT[r.mode]}`);
 export const probNow = () => activeOn(state.probation, state.end);
 export const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];
 
@@ -202,7 +203,7 @@ export function adjToggle(id, label = 'adjusted') {
   return `<button class="btn btn-sm" data-adj="${id}" aria-pressed="${state.showAdjusted}" title="Show the rating with less reliance on devices whose readings keep falling out of agreement">${state.showAdjusted ? 'Hide' : 'Show'} ${esc(label)}</button>`;
 }
 export function dwText(list) {
-  return list.map((x) => `${SOURCES[x.source].name} ${METRICS[x.metric].short} ×${x.factor.toFixed(2)}`).join(' · ');
+  return list.map((x) => `${sourceName(x.source)} ${METRICS[x.metric].short} ×${x.factor.toFixed(2)}`).join(' · ');
 }
 export function adjChargeBlock(c, a, date) {
   const dw = downWeighted(date);
@@ -217,8 +218,8 @@ export const srcColor = (s) => `var(--src-${s})`;
 // (click, or Tab + Enter, to show that device's values; again for all); others
 // are greyed out. Inside a clickable tile a name is plain text (no nested
 // buttons); the filter bar is always there as well.
-export const srcAttr = (s, cls = '', interactive = true) => `class="src${cls}${dimmed(s) ? ' dim' : ''}"${interactive && state.datasets[s] ? ` data-focus="${s}" role="button" tabindex="0" title="${state.focus === s ? 'Show all devices' : `Show metrics for ${esc(SOURCES[s].name)}`}"` : ''} style="--c:${srcColor(s)}"`;
-export const srcChip = (s) => `<span ${srcAttr(s, ' src-chip')}>${esc(SOURCES[s]?.name ?? s)}</span>`;
+export const srcAttr = (s, cls = '', interactive = true) => `class="src${cls}${dimmed(s) ? ' dim' : ''}"${interactive && state.datasets[s] ? ` data-focus="${s}" role="button" tabindex="0" title="${state.focus === s ? 'Show all devices' : `Show metrics for ${esc(sourceName(s))}`}"` : ''} style="--c:${srcColor(s)}"`;
+export const srcChip = (s) => `<span ${srcAttr(s, ' src-chip')}>${esc(sourceName(s))}</span>`;
 export const srcChips = (list) => `<span class="chips">${(list || []).map(srcChip).join('')}</span>`;
 export const GLYPH = { ok: '✓', good: '✓', congruent: '✓', warning: '!', minor: '!', serious: '!', critical: '✕', discrepant: '✕', unknown: '?', none: '–', na: '–', single: '1', partial: '…', offset: '≈' };
 export const STATUS_TEXT = { congruent: 'Congruent', minor: 'Minor gap', discrepant: 'Discrepant', single: 'Single source', partial: 'In progress' };
@@ -265,7 +266,7 @@ STATUS_TEXT.offset = 'Steady offset';
 export function mixedText(s) {
   const x = mixedRoutes(state.all[s]);
   if (!x) return '';
-  return `${SOURCES[s].name}'s ${x.metrics.map((m) => METRICS[m].short).join(' and ')} come from ${x.routes.map((r) => r.label).join(' and ')}. The routes measure these differently, so trends can jump where one hands over to the other. For a clean history, remove this device's data and import it by one route.`;
+  return `${sourceName(s)}'s ${x.metrics.map((m) => METRICS[m].short).join(' and ')} come from ${x.routes.map((r) => r.label).join(' and ')}. The routes measure these differently, so trends can jump where one hands over to the other. For a clean history, remove this device's data and import it by one route.`;
 }
 
 // Sleep is the metric most often filed under different days by different vendors.
@@ -274,7 +275,7 @@ export function dayShiftWarnings() {
   if (!ref) return [];
   return detectDayShift(state.datasets, 'sleep_total', ref).map((x) => ({
     ...x,
-    text: `${SOURCES[x.source].name}'s sleep lines up better with ${SOURCES[ref].name} when moved ${x.lag > 0 ? 'one day later' : 'one day earlier'} (correlation ${x.rBest.toFixed(2)} vs ${x.r0.toFixed(2)}). The two apps probably file a night under different dates, so day-by-day comparisons of sleep may be off by one.`,
+    text: `${sourceName(x.source)}'s sleep lines up better with ${sourceName(ref)} when moved ${x.lag > 0 ? 'one day later' : 'one day earlier'} (correlation ${x.rBest.toFixed(2)} vs ${x.r0.toFixed(2)}). The two apps probably file a night under different dates, so day-by-day comparisons of sleep may be off by one.`,
   }));
 }
 

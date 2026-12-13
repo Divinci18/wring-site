@@ -1,5 +1,5 @@
 // Formula: Charge weights, personal targets, calibration and device trust.
-import { SOURCES, METRICS, METRIC_IDS, DEFAULT_RELIABILITY } from '../core/model.js';
+import { SOURCES, METRICS, METRIC_IDS, DEFAULT_RELIABILITY, sourceName } from '../core/model.js';
 import { COMPONENTS, DEFAULT_WEIGHTS } from '../core/charge.js';
 import { PROBATION } from '../core/probation.js';
 import { store } from '../core/store.js';
@@ -31,7 +31,7 @@ export function viewFormula(root) {
   </div>
   <section class="card">
     <div class="card-h"><h2>Device trust per metric</h2><span class="sub">0 = ignore · 1 = full weight in the consensus</span></div>
-    <div class="table-scroll"><table><thead><tr><th>Metric</th>${paired().map((s) => `<th><span ${srcAttr(s)}>${SOURCES[s].name}</span></th>`).join('')}</tr></thead><tbody>
+    <div class="table-scroll"><table><thead><tr><th>Metric</th>${paired().map((s) => `<th><span ${srcAttr(s)}>${sourceName(s)}</span></th>`).join('')}</tr></thead><tbody>
     ${METRIC_IDS.map((m) => `<tr><td>${esc(METRICS[m].label)}</td>${paired().map((s) => `<td><input type="number" min="0" max="1" step="0.05" data-rel="${s}:${m}" value="${st.reliability[s][m]}"/></td>`).join('')}</tr>`).join('')}
     </tbody></table></div>
     <p class="fine">Defaults reflect sensor placement: a finger ring gets a cleaner optical signal at night (HRV, RHR, temperature), wrist devices see arm motion (steps) and daytime stress. Only paired devices are listed; to leave a device out entirely, exclude it on the Devices page.</p>

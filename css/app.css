@@ -118,11 +118,28 @@ h3 { font-size: 13px; color: var(--ink-2); font-weight: 500; }
 .source-dots { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; font-size: 12px; color: var(--ink-2); }
 
 .main { min-width: 0; padding: 22px 28px 60px; }
-.topbar { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 22px; flex-wrap: wrap; }
-.topbar h1 { font-size: 24px; }
-.topbar-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-.title-wrap { display: flex; gap: 12px; align-items: flex-start; min-width: 0; }
-.menu-btn { display: none; flex: none; font-size: 18px; }
+/* Top bar: full width, stays at the top while you scroll (js/ui/autohide.js hides it on touch screens after you let go) */
+.topbar {
+  position: sticky; top: 0; z-index: 30;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; grid-template-areas: "title day range demo";
+  align-items: center; gap: 12px;
+  margin: -22px -28px 22px; padding: 14px 28px;
+  background: color-mix(in srgb, var(--page) 82%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--line);
+  transition: transform .28s cubic-bezier(.2, .8, .2, 1), opacity .2s;
+}
+.topbar.bar-hidden { transform: translateY(-110%); opacity: 0; pointer-events: none; }
+.title-block { grid-area: title; min-width: 0; }
+.topbar h1 { font-size: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.topbar .sub { font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.topbar .day-nav { grid-area: day; }
+.topbar .range-seg { grid-area: range; }
+.topbar .demo-toggle { grid-area: demo; }
+.topbar [hidden] { display: none !important; }
+/* the Demo pill only shows while demo data is on; Settings turns it on */
+.demo-toggle:not(.on) { display: none; }
+/* bottom navigation: phones only */
+.bnav { display: none; }
 .day-nav { position: relative; display: flex; gap: 4px; align-items: center; }
 .day-btn { gap: 6px; white-space: nowrap; }
 .day-btn.pinned { border-color: var(--ink-2); color: var(--ink); }
@@ -356,8 +373,31 @@ pre { background: var(--page); border: 1px solid var(--line); padding: 12px; bor
 }
 @media (max-width: 860px) {
   .app { grid-template-columns: 1fr; }
-  /* the sidebar becomes a drawer: swipe right or ☰ to open (js/ui/drawer.js) */
-  .menu-btn { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; }
+  /* the sidebar becomes a drawer: swipe right or More to open (js/ui/drawer.js) */
+  .topbar {
+    margin: -16px -16px 14px; padding: 10px 16px 10px; gap: 8px 10px;
+    padding-top: max(10px, env(safe-area-inset-top));
+    grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "title demo" "day range";
+  }
+  .topbar h1 { font-size: 19px; }
+  .topbar .sub { display: none; } /* the day button already says which day */
+  .topbar .day-nav { justify-self: stretch; }
+  .topbar .day-btn { flex: 1; justify-content: center; }
+  .bnav {
+    display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; inset: auto 0 0 0; z-index: 40;
+    padding: 6px 6px max(6px, env(safe-area-inset-bottom));
+    background: color-mix(in srgb, var(--surface) 88%, transparent); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+    border-top: 1px solid var(--line);
+  }
+  .bnav a, .bnav button {
+    display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 4px 0 2px; min-height: 52px;
+    background: none; border: 0; font: inherit; font-size: 11.5px; color: var(--ink-2); text-decoration: none; cursor: pointer; position: relative; overflow: hidden; border-radius: 14px;
+  }
+  .bnav .bi { display: grid; place-items: center; width: 56px; height: 30px; border-radius: 999px; font-size: 16px; transition: background .2s, color .2s; }
+  .bnav a.active { color: var(--ink); font-weight: 600; }
+  .bnav a.active .bi { background: color-mix(in srgb, var(--ink) 14%, transparent); }
+  .main { padding-bottom: calc(90px + env(safe-area-inset-bottom)); }
+  .toast { bottom: calc(80px + env(safe-area-inset-bottom)); }
   .sidebar {
     position: fixed; inset: 0 auto 0 0; z-index: 60; width: min(290px, 84vw); height: 100%; overflow-y: auto;
     background: var(--surface); box-shadow: 0 0 40px rgba(0, 0, 0, .5);
@@ -365,9 +405,8 @@ pre { background: var(--page); border: 1px solid var(--line); padding: 12px; bor
   }
   .drawer-open .sidebar { transform: none; visibility: visible; transition: transform .22s ease; }
   .nav a { padding: 12px 10px; font-size: 15px; min-height: 44px; }
-  .day-nav { order: -1; }
   .cal-pop { position: fixed; top: 76px; left: 50%; right: auto; transform: translateX(-50%); width: min(340px, 94vw); }
-  .main { padding: 16px; }
+  .main { padding: 16px 16px calc(90px + env(safe-area-inset-bottom)); }
   .g2 { grid-template-columns: 1fr; }
   .hero { grid-template-columns: 1fr; justify-items: center; text-align: center; }
   .mini-scores { grid-template-columns: repeat(3, 1fr); }
@@ -438,3 +477,60 @@ ul.fine li { margin-bottom: 6px; }
 .ah-pick { display: flex; align-items: center; gap: 8px; }
 .stack > * { min-width: 0; }
 .check { display: flex; gap: 8px; align-items: flex-start; } .check input { margin-top: 2px; flex: none; }
+
+/* ---------- device names: coloured dot (default) or coloured text (Settings) ---------- */
+.names-colour .src { color: var(--c); }
+.names-colour .src::before { display: none; }
+.names-colour .src.dim { color: var(--ink-dim); }
+
+/* ---------- settings ---------- */
+.settings h2 { font-size: 15px; }
+.set-row { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; padding: 6px 0; }
+.set-row > div:first-child { flex: 1 1 260px; min-width: 0; }
+.set-row.sw { flex-wrap: nowrap; }
+.set-row.sw > div:first-child { flex-basis: 0; }
+.switch input { appearance: none; width: 46px; height: 28px; border-radius: 999px; background: var(--line-2); position: relative; cursor: pointer; transition: background .2s; margin: 0; }
+.switch input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: var(--ink); transition: transform .22s cubic-bezier(.2, .8, .2, 1); }
+.switch input:checked { background: var(--tone-good); }
+.switch input:checked::after { transform: translateX(18px); background: #fff; }
+.switch input:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+.colour-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+.colour-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; cursor: pointer; }
+.colour-row input[type=color] { width: 34px; height: 34px; border: 0; padding: 0; background: none; cursor: pointer; flex: none; }
+
+/* ---------- collapsible device cards ---------- */
+.dev-card > summary { list-style: none; cursor: pointer; }
+.dev-card > summary::-webkit-details-marker { display: none; }
+.dev-card > summary::after { content: "⌄"; margin-left: 6px; color: var(--ink-2); font-size: 18px; transition: transform .2s; }
+.dev-card[open] > summary::after { transform: rotate(180deg); }
+.dev-card:not([open]) > summary { margin-bottom: 0; }
+.dev-mini { display: block; }
+.dev-card[open] .dev-mini { display: none; }
+.dev-card[open] > :not(summary) { animation: fold-in .25s ease; }
+@keyframes fold-in { from { opacity: 0; transform: translateY(-4px); } }
+
+/* ---------- motion (js/ui/motion.js); all off with reduced motion ---------- */
+.reveal { animation: rise .45s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(var(--i, 0) * 55ms); }
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+.ring-anim circle:nth-of-type(2) { animation: ring-fill 1s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes ring-fill { from { stroke-dasharray: 0 2000; } }
+.card { position: relative; }
+@media (hover: hover) and (pointer: fine) {
+  .card::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity .3s;
+    background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 50%), color-mix(in srgb, var(--ink) 6%, transparent), transparent 60%); }
+  .card:hover::after { opacity: 1; }
+}
+.has-ripple { overflow: hidden; }
+.ripple { position: absolute; border-radius: 50%; pointer-events: none; background: currentColor; opacity: .18; transform: scale(0); animation: ripple .55s ease-out forwards; }
+@keyframes ripple { to { transform: scale(1); opacity: 0; } }
+.tile { transition: border-color .15s, transform .2s cubic-bezier(.2, .8, .2, 1), box-shadow .2s; }
+@media (hover: hover) { .tile:hover { transform: translateY(-2px); box-shadow: 0 10px 30px -18px rgba(0, 0, 0, .7); } }
+.brand span { background: linear-gradient(90deg, var(--src-garmin), var(--src-oura), var(--src-zepp)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+@media (prefers-reduced-motion: reduce) {
+  .reveal, .ring-anim circle, .ripple, .dev-card[open] > * { animation: none !important; }
+  .topbar { transition: none; }
+}
+
+/* real device names can be long ("Oura Ring Gen3 Horizon"): let them wrap in tight spots */
+.mini { min-width: 0; }
+.mini .src, .tile-src .src, .ah-info .src { white-space: normal; overflow-wrap: anywhere; }

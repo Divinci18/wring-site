@@ -1,5 +1,5 @@
 // Compare: agreement between devices for one metric, calibration, probation panels and the agreement map.
-import { SOURCES, SOURCE_IDS, METRICS, METRIC_IDS } from '../core/model.js';
+import { SOURCES, SOURCE_IDS, METRICS, METRIC_IDS, sourceName } from '../core/model.js';
 import { compareAll, compareMetric, STATUS } from '../core/fusion.js';
 import { describe, evidence, PROBATION, WEEKDAYS } from '../core/probation.js';
 import { fmt, isNum, addDays } from '../core/util.js';
@@ -11,8 +11,8 @@ function calibrationLine(cmp) {
   const c = cmp.calibration;
   if (!c?.ref || !Object.keys(c.adj || {}).length) return '';
   const meta = METRICS[cmp.metric];
-  const parts = Object.entries(c.adj).map(([s, a]) => `${SOURCES[s].name} ${a.type === 'scale' ? `×${a.value.toFixed(2)}` : `${signed(a.value, dpFor(meta, a.value))} ${esc(meta.unit)}`} (${a.n} days)`);
-  return `<p class="fine">Calibration: ${esc(SOURCES[c.ref].name)} is the reference for this metric. Steady differences found: ${parts.join(' · ')}. The consensus line uses the calibrated values; the device lines show the raw readings. Turn this off on the Formula page.</p>`;
+  const parts = Object.entries(c.adj).map(([s, a]) => `${sourceName(s)} ${a.type === 'scale' ? `×${a.value.toFixed(2)}` : `${signed(a.value, dpFor(meta, a.value))} ${esc(meta.unit)}`} (${a.n} days)`);
+  return `<p class="fine">Calibration: ${esc(sourceName(c.ref))} is the reference for this metric. Steady differences found: ${parts.join(' · ')}. The consensus line uses the calibrated values; the device lines show the raw readings. Turn this off on the Formula page.</p>`;
 }
 
 function shiftNote(m) {
@@ -35,7 +35,7 @@ export function viewCompare(root) {
   const meta = METRICS[m];
   const cmp = compareMetric(state.consensus, m, dates);
   const series = [
-    ...SOURCE_IDS.filter((s) => dates.some((d) => isNum(state.datasets[s]?.days?.[d]?.[m]))).map((s) => seriesFor(s, { id: s, label: SOURCES[s].name, color: srcColor(s), width: s === F ? 2.5 : 2, values: Object.fromEntries(dates.map((d) => [d, state.datasets[s].days[d]?.[m]])) })),
+    ...SOURCE_IDS.filter((s) => dates.some((d) => isNum(state.datasets[s]?.days?.[d]?.[m]))).map((s) => seriesFor(s, { id: s, label: sourceName(s), color: srcColor(s), width: s === F ? 2.5 : 2, values: Object.fromEntries(dates.map((d) => [d, state.datasets[s].days[d]?.[m]])) })),
     { id: 'fused', label: 'Consensus', color: F ? MUTED : 'var(--src-fused)', dash: true, muted: !!F, values: Object.fromEntries(dates.map((d) => [d, state.consensus.days[d]?.[m]?.value])) },
   ];
   if (showAdj()) series.push({ id: 'adj', label: 'Adjusted consensus', color: 'var(--ink-3)', dash: true, width: 2, values: Object.fromEntries(dates.map((d) => [d, state.adjusted.days[d]?.[m]?.value])) });
@@ -60,13 +60,13 @@ export function viewCompare(root) {
     <section class="card">
       <div class="card-h"><h2>Per-device agreement with the others</h2><span class="sub">${cmp.n} shared days · tolerance ±${fmt(cmp.discrepancies[0]?.tol ?? 0, meta.dp)} ${esc(meta.unit)}</span></div>
       <div class="table-scroll"><table><thead><tr><th>Device</th><th class="r">Days</th><th class="r">${F ? `Bias vs ${esc(focusName())}` : 'Bias'}</th><th class="r">95% limits of agreement</th><th class="r">Trend corr.</th><th class="r">Odd one out*</th></tr></thead><tbody>
-      ${Object.entries(cmp.sources).map(([s, st]) => `<tr${dimmed(s) ? ' class="dim"' : ''}><td><span ${srcAttr(s)}>${SOURCES[s].name}</span></td><td class="r">${st.n}</td><td class="r">${!F ? signed(st.bias, dpFor(meta, st.bias)) : s === F ? '<span class="fine">reference</span>' : ((x) => (x ? signed(x.value, dpFor(meta, x.value)) : '—'))(diffVsFocus(s, m, dates))}</td><td class="r">${st.loa ? `${signed(st.loa[0], dpFor(meta, st.loa[0]))} to ${signed(st.loa[1], dpFor(meta, st.loa[1]))}` : '—'}</td><td class="r">${isNum(st.r) ? st.r.toFixed(2) : '—'}</td><td class="r">${st.outlierDays} d</td></tr>`).join('')}
+      ${Object.entries(cmp.sources).map(([s, st]) => `<tr${dimmed(s) ? ' class="dim"' : ''}><td><span ${srcAttr(s)}>${sourceName(s)}</span></td><td class="r">${st.n}</td><td class="r">${!F ? signed(st.bias, dpFor(meta, st.bias)) : s === F ? '<span class="fine">reference</span>' : ((x) => (x ? signed(x.value, dpFor(meta, x.value)) : '—'))(diffVsFocus(s, m, dates))}</td><td class="r">${st.loa ? `${signed(st.loa[0], dpFor(meta, st.loa[0]))} to ${signed(st.loa[1], dpFor(meta, st.loa[1]))}` : '—'}</td><td class="r">${isNum(st.r) ? st.r.toFixed(2) : '—'}</td><td class="r">${st.outlierDays} d</td></tr>`).join('')}
       </tbody></table></div>
       <p class="fine">${F ? `Bias vs ${esc(focusName())} = average raw difference from ${esc(focusName())} on the days both measured (${esc(meta.unit || 'units')}).` : `Bias = average difference from the mean of the other devices (${esc(meta.unit || 'units')}).`} Limits of agreement (Bland–Altman) = the range that 95% of daily differences fall in; narrow limits mean a steady offset you can calibrate out, wide limits mean genuine scatter. Trend correlation near 1 means a device tracks your ups and downs even if it reads offset. *After calibration.</p>
     </section>
     <section class="card">
       <div class="card-h"><h2>Biggest disagreements</h2><span class="sub">${esc(meta.label)} · after calibration</span></div>
-      ${cmp.discrepancies.length ? `<div class="table-scroll"><table><thead><tr><th>Date</th>${SOURCE_IDS.filter((s) => cmp.sources[s]).map((s) => `<th class="r"><span ${srcAttr(s)}>${SOURCES[s].name}</span></th>`).join('')}<th>Verdict</th></tr></thead><tbody>${cmp.discrepancies.slice(0, 8).map((d) => `<tr><td>${longDate(d.date)}</td>${SOURCE_IDS.filter((s) => cmp.sources[s]).map((s) => `<td class="r ${d.outlier === s ? 'out' : ''}">${val(m, d.sources[s])}</td>`).join('')}<td>${d.outlier ? chip('discrepant', `${SOURCES[d.outlier].name} off`) : chip(dayStatus(state.consensus.days[d.date][m]), STATUS_TEXT[dayStatus(state.consensus.days[d.date][m])])}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">Once steady offsets are calibrated out, the devices agreed on every shared day in this range.</p>'}
+      ${cmp.discrepancies.length ? `<div class="table-scroll"><table><thead><tr><th>Date</th>${SOURCE_IDS.filter((s) => cmp.sources[s]).map((s) => `<th class="r"><span ${srcAttr(s)}>${sourceName(s)}</span></th>`).join('')}<th>Verdict</th></tr></thead><tbody>${cmp.discrepancies.slice(0, 8).map((d) => `<tr><td>${longDate(d.date)}</td>${SOURCE_IDS.filter((s) => cmp.sources[s]).map((s) => `<td class="r ${d.outlier === s ? 'out' : ''}">${val(m, d.sources[s])}</td>`).join('')}<td>${d.outlier ? chip('discrepant', `${sourceName(d.outlier)} off`) : chip(dayStatus(state.consensus.days[d.date][m]), STATUS_TEXT[dayStatus(state.consensus.days[d.date][m])])}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">Once steady offsets are calibrated out, the devices agreed on every shared day in this range.</p>'}
     </section>
   </div>
   ${probationRegister(dates)}
@@ -92,7 +92,7 @@ export function viewCompare(root) {
     tooltipExtra: (d) => {
       const f = state.consensus.days[d]?.[m];
       if (!f || f.status === STATUS.SINGLE) return '';
-      return `<div class="tt-note">${STATUS_TEXT[f.status]}${f.outlier ? ` · ${SOURCES[f.outlier].name} is the outlier` : ''}</div>`;
+      return `<div class="tt-note">${STATUS_TEXT[f.status]}${f.outlier ? ` · ${sourceName(f.outlier)} is the outlier` : ''}</div>`;
     },
   });
   heatmap(document.getElementById('heat'), {
@@ -101,9 +101,9 @@ export function viewCompare(root) {
     cell: (id, d) => {
       const f = state.consensus.days[d]?.[id];
       if (!f || f.status === STATUS.SINGLE || f.status === STATUS.PARTIAL) return null;
-      const vals = Object.entries(f.sources).map(([s, v]) => `${SOURCES[s].name} ${val(id, v)}`).join(', ');
+      const vals = Object.entries(f.sources).map(([s, v]) => `${sourceName(s)} ${val(id, v)}`).join(', ');
       const st = dayStatus(f);
-      return { severity: (f.calSpread ?? f.spread) / f.tol, title: `${longDate(d)} · ${METRICS[id].label}: ${vals} (raw), ${STATUS_TEXT[st]}${f.outlier ? `, ${SOURCES[f.outlier].name} off` : ''}` };
+      return { severity: (f.calSpread ?? f.spread) / f.tol, title: `${longDate(d)} · ${METRICS[id].label}: ${vals} (raw), ${STATUS_TEXT[st]}${f.outlier ? `, ${sourceName(f.outlier)} off` : ''}` };
     },
     onSelect: (id) => { state.metric = id; render(); },
   });

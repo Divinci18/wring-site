@@ -1,5 +1,5 @@
 // Live pairing: heart rate straight from devices over Web Bluetooth.
-import { SOURCES, SOURCE_IDS } from '../core/model.js';
+import { SOURCES, SOURCE_IDS, sourceName } from '../core/model.js';
 import { store } from '../core/store.js';
 import { isNum } from '../core/util.js';
 import { BleDevice, bleSupported } from '../sources/ble.js';
@@ -14,11 +14,11 @@ export function viewLive(root) {
     const L = state.live[s];
     const last = L?.dev.samples.at(-1);
     return `<section class="card${dimmed(s) ? ' dimmed' : ''}">
-      <div class="card-h"><h2><span ${srcAttr(s)}>${SOURCES[s].model}</span></h2>${L?.connected ? chip('ok', 'Connected') : chip('none', 'Not connected')}</div>
+      <div class="card-h"><h2><span ${srcAttr(s)}>${esc(sourceName(s))}</span></h2>${L?.connected ? chip('ok', 'Connected') : chip('none', 'Not connected')}</div>
       <div class="live-hr num" id="hr-${s}">${last ? last.bpm : '—'}<small> bpm</small></div>
       <dl class="kv" style="margin-top:12px" id="info-${s}">${liveInfo(s)}</dl>
       <p class="fine">${how}</p>
-      <div class="row">${L?.connected ? `<button class="btn" data-disc="${s}">Disconnect</button><button class="btn" data-save="${s}">Save firmware & battery to device</button>` : `<button class="btn btn-primary" data-conn="${s}" ${supported ? '' : 'disabled'}>Pair ${SOURCES[s].name}</button>`}</div>
+      <div class="row">${L?.connected ? `<button class="btn" data-disc="${s}">Disconnect</button><button class="btn" data-save="${s}">Save firmware & battery to device</button>` : `<button class="btn btn-primary" data-conn="${s}" ${supported ? '' : 'disabled'}>Pair ${sourceName(s)}</button>`}</div>
     </section>`;
   };
   const ids = paired();
@@ -32,7 +32,7 @@ export function viewLive(root) {
     <div class="chart" id="live-chart"></div>
     <p class="fine">Compares the devices that are included in your metrics. Devices you've excluded on the Devices page are drawn but left out of the agreement check.</p>
   </section>
-  ${noBle.map((s) => `<div class="callout"><span ${srcAttr(s)}>${esc(SOURCES[s].model)}</span> ${esc(SOURCES[s].noBle ?? 'can’t be paired from a browser.')}</div>`).join('')}`;
+  ${noBle.map((s) => `<div class="callout"><span ${srcAttr(s)}>${esc(sourceName(s))}</span> ${esc(SOURCES[s].noBle ?? 'can’t be paired from a browser.')}</div>`).join('')}`;
 
   root.querySelectorAll('[data-conn]').forEach((b) => (b.onclick = () => pair(b.dataset.conn)));
   root.querySelectorAll('[data-disc]').forEach((b) => (b.onclick = () => { state.live[b.dataset.disc].dev.disconnect(); }));
@@ -56,14 +56,14 @@ export async function pair(s) {
     state.live[s] = { dev, connected: false };
     dev.on((ev) => {
       if (ev.type === 'connected') { state.live[s].connected = true; if (location.hash === '#live') render(); }
-      if (ev.type === 'disconnected') { state.live[s].connected = false; if (location.hash === '#live') render(); toast(`${SOURCES[s].name} disconnected`); }
+      if (ev.type === 'disconnected') { state.live[s].connected = false; if (location.hash === '#live') render(); toast(`${sourceName(s)} disconnected`); }
       if (ev.type === 'hr') {
         const el = document.getElementById(`hr-${s}`);
         if (el) el.innerHTML = `${ev.bpm}<small> bpm</small>`;
       }
     });
     await dev.connect();
-    toast(`${SOURCES[s].name} paired`);
+    toast(`${sourceName(s)} paired`);
   } catch (e) {
     delete state.live[s];
     if (e.name !== 'NotFoundError') toast(e.message);
@@ -73,7 +73,7 @@ export async function pair(s) {
 function saveLiveInfo(s) {
   const i = state.live[s]?.dev.info || {};
   const ds = store.loadDatasets()[s];
-  if (!ds) return toast(`Sync or import ${SOURCES[s].name} data first, then save device info.`);
+  if (!ds) return toast(`Sync or import ${sourceName(s)} data first, then save device info.`);
   store.mergeDataset({ ...ds, device: { ...ds.device, firmware: i.firmware || i.software || ds.device.firmware, battery: isNum(i.battery) ? i.battery : ds.device.battery, batteryAt: isNum(i.battery) ? new Date().toISOString() : ds.device.batteryAt } });
   recompute();
   toast('Saved to device profile');
@@ -97,7 +97,7 @@ function drawLive() {
     return `<path d="${d}" fill="none" stroke="${dimmed(s) ? MUTED : srcColor(s)}" stroke-width="${dimmed(s) ? 1.25 : 2}" stroke-linejoin="round"/>`;
   }).join('');
   const ticks = [lo + 5, (lo + hi) / 2, hi - 5].map((v) => `<line class="gl" x1="${ml}" x2="${W - mr}" y1="${Y(v)}" y2="${Y(v)}"/><text class="tick" x="${ml - 6}" y="${Y(v) + 4}" text-anchor="end">${Math.round(v)}</text>`).join('');
-  el.innerHTML = `${legend(active.map((s) => seriesFor(s, { label: SOURCES[s].name, color: srcColor(s) })))}<svg width="${W}" height="${H}" role="img" aria-label="Live heart rate">${ticks}<line class="axis" x1="${ml}" x2="${W - mr}" y1="${H - mb}" y2="${H - mb}"/><text class="tick" x="${ml}" y="${H - 4}">−2 min</text><text class="tick" x="${W - mr}" y="${H - 4}" text-anchor="end">now</text>${lines}</svg>`;
+  el.innerHTML = `${legend(active.map((s) => seriesFor(s, { label: sourceName(s), color: srcColor(s) })))}<svg width="${W}" height="${H}" role="img" aria-label="Live heart rate">${ticks}<line class="axis" x1="${ml}" x2="${W - mr}" y1="${H - mb}" y2="${H - mb}"/><text class="tick" x="${ml}" y="${H - 4}">−2 min</text><text class="tick" x="${W - mr}" y="${H - 4}" text-anchor="end">now</text>${lines}</svg>`;
   // agreement across the included devices with a reading in the last 5 s
   const delta = document.getElementById('live-delta');
   const fresh = active.filter((s) => included(s)).map((s) => [s, state.live[s].dev.samples.at(-1)]).filter(([, x]) => now - x.t < 5000);
