@@ -201,7 +201,7 @@ async function init() {
     // keep the keyboard on a name for the same device after the page redraws
     document.querySelector(`[data-focus="${state.focus ?? ''}"], [data-focus-btn="${state.focus ?? ''}"]`)?.focus();
   });
-  initDrawer({ sidebar: document.getElementById('sidebar'), button: document.getElementById('menu-btn'), scrim: document.getElementById('scrim'), main: document.querySelector('.main') });
+  initDrawer({ sidebar: document.getElementById('sidebar'), button: document.getElementById('menu-btn'), tab: document.getElementById('menu-tab'), scrim: document.getElementById('scrim'), main: document.querySelector('.main') });
   bindDayNav();
   document.getElementById('demo-toggle').onclick = () => setDemo(!isDemo());
   document.addEventListener('wring:theme', applyTheme);

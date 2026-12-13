@@ -70,6 +70,11 @@
     <a href="#sources" data-view="sources"><span class="bi" aria-hidden="true">⟳</span><span>Sync</span></a>
     <button type="button" id="menu-btn" aria-controls="sidebar" aria-expanded="false" aria-label="Open menu"><span class="bi" aria-hidden="true">☰</span><span>More</span></button>
   </nav>
+  <!-- phones: a folder tab on the left edge; tap it or drag it out to open the menu -->
+  <button type="button" id="menu-tab" class="menu-tab" aria-controls="sidebar" aria-expanded="false" aria-label="Open menu" title="Menu: tap or drag out">
+    <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M1.5 4.5a1 1 0 0 1 1-1h3.6l1.4 1.6h6a1 1 0 0 1 1 1v6.4a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1z" fill="currentColor" opacity=".9"/></svg>
+    <span class="grip" aria-hidden="true"></span>
+  </button>
   <div id="scrim" class="scrim" hidden></div>
   <div id="toast" class="toast" role="status" hidden></div>
   <script type="module" src="js/main.js"></script>

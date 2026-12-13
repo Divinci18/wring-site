@@ -168,6 +168,8 @@ h3 { font-size: 13px; color: var(--ink-2); font-weight: 500; }
 /* simple view: technical pages leave the menu */
 .simple .nav [data-tech] { display: none; }
 .scrim { position: fixed; inset: 0; background: rgba(0, 0, 0, .5); z-index: 59; }
+/* the folder tab that shows the phone menu is on the left (js/ui/drawer.js) */
+.menu-tab { display: none; }
 .view { display: flex; flex-direction: column; gap: 18px; outline: none; }
 
 .grid { display: grid; gap: 18px; }
@@ -404,6 +406,28 @@ pre { background: var(--page); border: 1px solid var(--line); padding: 12px; bor
     transform: translateX(-105%); visibility: hidden; transition: transform .22s ease, visibility 0s linear .22s;
   }
   .drawer-open .sidebar { transform: none; visibility: visible; transition: transform .22s ease; }
+  .drawer-drag .sidebar { visibility: visible; transition: none; }
+  .drawer-drag .scrim { transition: none; }
+  .menu-tab {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px;
+    position: fixed; left: 0; top: calc(env(safe-area-inset-top) + 128px); z-index: 45;
+    width: 28px; height: 74px; padding: 0 3px 0 0; border: 1px solid var(--line-2); border-left: 0;
+    border-radius: 0 14px 14px 0; background: color-mix(in srgb, var(--raised) 92%, transparent);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    box-shadow: 4px 6px 18px -8px rgba(0, 0, 0, .55); color: var(--ink-2);
+    overflow: hidden; cursor: grab; touch-action: none; -webkit-tap-highlight-color: transparent;
+    animation: tab-peek 1.6s ease .8s 1 both;
+  }
+  /* a coloured edge along the tab, in the device colours, so it catches the eye */
+  .menu-tab::before {
+    content: ""; position: absolute; right: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 3px 0 0 3px;
+    background: linear-gradient(var(--src-garmin), var(--src-oura), var(--src-zepp));
+  }
+  .menu-tab svg { width: 16px; height: 16px; color: var(--src-oura); }
+  .menu-tab .grip { width: 3px; height: 16px; border-radius: 3px; background: currentColor; opacity: .45; }
+  .menu-tab:active { color: var(--ink); }
+  .drawer-open .menu-tab, .drawer-drag .menu-tab { opacity: 0; pointer-events: none; }
+  @keyframes tab-peek { 0%, 100% { transform: none; } 30% { transform: translateX(7px); } 55% { transform: none; } 72% { transform: translateX(4px); } }
   .nav a { padding: 12px 10px; font-size: 15px; min-height: 44px; }
   .cal-pop { position: fixed; top: 76px; left: 50%; right: auto; transform: translateX(-50%); width: min(340px, 94vw); }
   .main { padding: 16px 16px calc(90px + env(safe-area-inset-bottom)); }
