@@ -50,7 +50,7 @@ export function initMotion({ haptics = false } = {}) {
     }, { passive: true });
   }
   document.addEventListener('pointerdown', (e) => {
-    const el = e.target.closest?.('.btn, .icon-btn, .nav a, .tile, .bnav a, .cal-day, .seg button, summary, .chip');
+    const el = e.target.closest?.('.btn, .icon-btn, .nav a, .tile, .bnav a, .cal-day, .seg button, summary, .chip, .ble-dev');
     if (!el || el.disabled) return;
     if (haptics && e.pointerType === 'touch') navigator.vibrate?.(6);
     if (reduced()) return;

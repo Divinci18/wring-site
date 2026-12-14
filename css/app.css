@@ -408,24 +408,20 @@ pre { background: var(--page); border: 1px solid var(--line); padding: 12px; bor
   .drawer-open .sidebar { transform: none; visibility: visible; transition: transform .22s ease; }
   .drawer-drag .sidebar { visibility: visible; transition: none; }
   .drawer-drag .scrim { transition: none; }
+  /* a file-folder tab poking out from the left edge, its outer edge chequered like a finish line */
   .menu-tab {
-    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px;
-    position: fixed; left: 0; top: calc(env(safe-area-inset-top) + 128px); z-index: 45;
-    width: 28px; height: 74px; padding: 0 3px 0 0; border: 1px solid var(--line-2); border-left: 0;
-    border-radius: 0 14px 14px 0; background: color-mix(in srgb, var(--raised) 92%, transparent);
-    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
-    box-shadow: 4px 6px 18px -8px rgba(0, 0, 0, .55); color: var(--ink-2);
-    overflow: hidden; cursor: grab; touch-action: none; -webkit-tap-highlight-color: transparent;
+    display: block; position: fixed; left: 0; top: calc(env(safe-area-inset-top) + 124px); z-index: 45;
+    width: 26px; height: 84px; padding: 0; border: 0; background: none; color: var(--ink-2);
+    filter: drop-shadow(3px 4px 6px rgba(0, 0, 0, .45));
+    cursor: grab; touch-action: none; -webkit-tap-highlight-color: transparent;
     animation: tab-peek 1.6s ease .8s 1 both;
   }
-  /* a coloured edge along the tab, in the device colours, so it catches the eye */
-  .menu-tab::before {
-    content: ""; position: absolute; right: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 3px 0 0 3px;
-    background: linear-gradient(var(--src-garmin), var(--src-oura), var(--src-zepp));
-  }
-  .menu-tab svg { width: 16px; height: 16px; color: var(--src-oura); }
-  .menu-tab .grip { width: 3px; height: 16px; border-radius: 3px; background: currentColor; opacity: .45; }
-  .menu-tab:active { color: var(--ink); }
+  .menu-tab svg { display: block; width: 100%; height: 100%; overflow: visible; }
+  .menu-tab .tab-body { fill: var(--raised); }
+  .menu-tab .tab-edge { fill: none; stroke: var(--line-2); stroke-width: 1; vector-effect: non-scaling-stroke; }
+  .menu-tab:active .tab-body, .menu-tab:focus-visible .tab-body { fill: var(--surface); }
+  .menu-tab:focus-visible { outline: none; }
+  .menu-tab:focus-visible .tab-edge { stroke: var(--src-oura); stroke-width: 2; }
   .drawer-open .menu-tab, .drawer-drag .menu-tab { opacity: 0; pointer-events: none; }
   @keyframes tab-peek { 0%, 100% { transform: none; } 30% { transform: translateX(7px); } 55% { transform: none; } 72% { transform: translateX(4px); } }
   .nav a { padding: 12px 10px; font-size: 15px; min-height: 44px; }
@@ -558,3 +554,23 @@ ul.fine li { margin-bottom: 6px; }
 /* real device names can be long ("Oura Ring Gen3 Horizon"): let them wrap in tight spots */
 .mini { min-width: 0; }
 .mini .src, .tile-src .src, .ah-info .src { white-space: normal; overflow-wrap: anywhere; }
+
+/* ---------- live pairing: the app's own device list (js/views/live.js) ---------- */
+.ble-pick {
+  width: min(420px, 92vw); padding: 18px; border: 1px solid var(--line-2); border-radius: 18px;
+  background: var(--raised); color: var(--ink); box-shadow: 0 24px 60px -16px rgba(0, 0, 0, .7);
+}
+.ble-pick::backdrop { background: rgba(0, 0, 0, .55); }
+.ble-pick h2 { font-size: 18px; margin-bottom: 6px; }
+.ble-list { list-style: none; margin: 12px 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.ble-dev {
+  width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 52px;
+  padding: 10px 14px; border-radius: 12px; border: 1px solid var(--line-2); background: var(--surface);
+  color: var(--ink); font: inherit; text-align: left; cursor: pointer; position: relative; overflow: hidden;
+}
+.ble-dev:hover, .ble-dev:focus-visible { border-color: var(--src-oura); }
+.ble-name { font-weight: 600; overflow-wrap: anywhere; }
+.ble-status { display: flex; align-items: center; gap: 8px; }
+.ble-spin { width: 14px; height: 14px; flex: none; border-radius: 50%; border: 2px solid var(--line-2); border-top-color: var(--src-oura); animation: ble-spin .9s linear infinite; }
+.ble-status.idle .ble-spin { display: none; }
+@keyframes ble-spin { to { transform: rotate(360deg); } }

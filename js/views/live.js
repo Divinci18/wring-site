@@ -1,4 +1,5 @@
-// Live pairing: heart rate straight from devices over Web Bluetooth.
+// Live pairing: heart rate straight from devices over Bluetooth (Web Bluetooth in a
+// browser, the app's own Bluetooth plugin in the Android app).
 import { SOURCES, SOURCE_IDS, sourceName } from '../core/model.js';
 import { store } from '../core/store.js';
 import { isNum } from '../core/util.js';
@@ -62,12 +63,68 @@ export async function pair(s) {
         if (el) el.innerHTML = `${ev.bpm}<small> bpm</small>`;
       }
     });
-    await dev.connect();
+    await dev.connect({ choose: (p) => chooseDevice(p, s) });
     toast(`${sourceName(s)} paired`);
   } catch (e) {
     delete state.live[s];
-    if (e.name !== 'NotFoundError') toast(e.message);
+    if (e.name !== 'NotFoundError') toast(e.message, 6000);
   }
+}
+
+// The app's device list (a browser shows its own): nearby devices that broadcast
+// heart rate appear as they're found; tap one to pair. Resolves to its id, or null.
+const bars = (rssi) => (rssi >= -60 ? 'Strong' : rssi >= -75 ? 'Good' : 'Weak');
+export function chooseDevice(p, s) {
+  return new Promise((resolve, reject) => {
+    const dlg = document.createElement('dialog');
+    dlg.className = 'ble-pick';
+    dlg.setAttribute('aria-labelledby', 'ble-pick-h');
+    dlg.innerHTML = `
+      <h2 id="ble-pick-h">Pair ${esc(sourceName(s))}</h2>
+      <p class="fine">${SOURCES[s].ble?.how ?? ''}</p>
+      <ul class="ble-list" aria-live="polite"></ul>
+      <p class="ble-status fine"><span class="ble-spin" aria-hidden="true"></span><span class="ble-msg">Looking for devices sharing heart rate…</span></p>
+      <div class="row"><button type="button" class="btn" data-again hidden>Search again</button><button type="button" class="btn" data-cancel>Cancel</button></div>`;
+    document.body.append(dlg);
+    const list = dlg.querySelector('.ble-list');
+    const status = dlg.querySelector('.ble-status');
+    const again = dlg.querySelector('[data-again]');
+    let sub = null, timer = null, finished = false;
+    const finish = (id, err) => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timer);
+      try { sub?.remove?.(); } catch { /* gone */ }
+      p.stopScan?.().catch(() => {});
+      dlg.close();
+      dlg.remove();
+      err ? reject(err) : resolve(id);
+    };
+    const scan = async () => {
+      again.hidden = true;
+      status.classList.remove('idle');
+      dlg.querySelector('.ble-msg').textContent = 'Looking for devices sharing heart rate…';
+      try { await p.startScan(); } catch (e) { return finish(null, e); }
+      clearTimeout(timer);
+      timer = setTimeout(() => { // the app stops searching after 30 s
+        status.classList.add('idle');
+        dlg.querySelector('.ble-msg').textContent = list.children.length ? 'Tap your device to pair it.' : 'Nothing found. Check heart-rate broadcast is on and the device is close.';
+        again.hidden = false;
+      }, 30000);
+    };
+    list.addEventListener('click', (e) => { const b = e.target.closest('[data-id]'); if (b) finish(b.dataset.id); });
+    again.onclick = scan;
+    dlg.querySelector('[data-cancel]').onclick = () => finish(null);
+    dlg.addEventListener('cancel', (e) => { e.preventDefault(); finish(null); }); // Back / Escape
+    Promise.resolve(p.addListener('device', (d) => {
+      if (finished || list.querySelector(`[data-id="${CSS.escape(d.id)}"]`)) return;
+      const li = document.createElement('li');
+      li.innerHTML = `<button type="button" class="ble-dev" data-id="${esc(d.id)}"><span class="ble-name">${esc(d.name || 'Unnamed device')}</span><span class="fine">${bars(d.rssi)} signal</span></button>`;
+      list.append(li);
+    })).then((h) => { sub = h; if (finished) h?.remove?.(); });
+    dlg.showModal();
+    scan();
+  });
 }
 
 function saveLiveInfo(s) {

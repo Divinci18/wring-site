@@ -1,4 +1,8 @@
-// Direct device pairing with Web Bluetooth (Chrome / Edge, desktop or Android; HTTPS or localhost).
+// Direct device pairing over Bluetooth.
+//   • In a browser: Web Bluetooth (Chrome / Edge, desktop or Android; HTTPS or localhost).
+//   • In the Android app: Android's WebView has no Web Bluetooth, so the app's own
+//     plugin (android/…/BlePlugin.kt) scans and connects, and Wring shows its own
+//     device list (the `choose` callback) instead of the browser's chooser.
 //
 // What standard Bluetooth exposes without the vendor's app:
 //   • Heart Rate Service (0x180D)  — Garmin: "Broadcast Heart Rate"; Amazfit: Zepp → "Heart rate sharing"
@@ -7,7 +11,14 @@
 // The Oura ring uses a private, encrypted protocol and only talks to the Oura app,
 // so it cannot be paired directly — use the Oura cloud sync instead.
 
-export const bleSupported = () => typeof navigator !== 'undefined' && !!navigator.bluetooth;
+// the app's Bluetooth plugin, when running inside the Android app
+export function nativeBle() {
+  try {
+    const p = globalThis.Capacitor?.Plugins?.WringBle;
+    return p && globalThis.Capacitor.isNativePlatform?.() ? p : null;
+  } catch { return null; }
+}
+export const bleSupported = () => !!nativeBle() || (typeof navigator !== 'undefined' && !!navigator.bluetooth);
 
 const DIS = {
   manufacturer: 'manufacturer_name_string',
@@ -41,7 +52,11 @@ export class BleDevice {
   on(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn); }
   emit(ev) { this.listeners.forEach((fn) => fn(ev)); }
 
-  async connect() {
+  // `choose(plugin)` (app only) shows the device list and resolves to the chosen
+  // device's id, or null if the person cancels.
+  async connect({ choose } = {}) {
+    const p = nativeBle();
+    if (p) return this.connectNative(p, choose);
     if (!bleSupported()) throw new Error('Web Bluetooth is not available in this browser. Use Chrome or Edge over HTTPS or localhost.');
     this.device = await navigator.bluetooth.requestDevice({
       filters: [{ services: ['heart_rate'] }],
@@ -77,18 +92,45 @@ export class BleDevice {
     const hrs = await this.server.getPrimaryService('heart_rate');
     const hr = await hrs.getCharacteristic('heart_rate_measurement');
     await hr.startNotifications();
-    hr.addEventListener('characteristicvaluechanged', (e) => {
-      const m = parseHeartRate(e.target.value);
-      const sample = { t: Date.now(), ...m };
-      this.samples.push(sample);
-      if (this.samples.length > 600) this.samples.shift();
-      this.emit({ type: 'hr', ...sample });
-    });
+    hr.addEventListener('characteristicvaluechanged', (e) => this.heartRate(e.target.value));
     this.emit({ type: 'connected', info: this.info });
     return this.info;
   }
 
+  async connectNative(p, choose) {
+    const id = choose ? await choose(p) : null;
+    if (!id) { const e = new Error('No device chosen'); e.name = 'NotFoundError'; throw e; }
+    const mine = (fn) => (ev) => ev?.id === id && fn(ev);
+    this.subs = await Promise.all([
+      p.addListener('hr', mine((ev) => this.heartRate(new DataView(Uint8Array.from(ev.bytes).buffer)))),
+      p.addListener('battery', mine((ev) => { this.info.battery = ev.level; this.emit({ type: 'battery', battery: ev.level }); })),
+      p.addListener('disconnected', mine(() => { this.unsubscribe(); this.emit({ type: 'disconnected' }); })),
+    ]);
+    try {
+      Object.assign(this.info, await p.connect({ id }));
+    } catch (e) {
+      this.unsubscribe();
+      throw e;
+    }
+    this.nativeId = id;
+    this.emit({ type: 'connected', info: this.info });
+    return this.info;
+  }
+
+  unsubscribe() {
+    (this.subs ?? []).forEach((s) => { try { s?.remove?.(); } catch { /* gone */ } });
+    this.subs = [];
+  }
+
+  heartRate(view) {
+    const sample = { t: Date.now(), ...parseHeartRate(view) };
+    this.samples.push(sample);
+    if (this.samples.length > 600) this.samples.shift();
+    this.emit({ type: 'hr', ...sample });
+  }
+
   disconnect() {
+    if (this.nativeId) { nativeBle()?.disconnect({ id: this.nativeId }); return; }
     try { this.device?.gatt?.disconnect(); } catch { /* ignore */ }
   }
 
